@@ -84,6 +84,27 @@ export const putPageBlob = async (id: string, blob: Blob): Promise<void> => {
   if (written === null) memoryFallback.set(id, blob);
 };
 
+/**
+ * Stores a bitmap and says whether it is really there: true only once the
+ * write is complete. Unlike `putPageBlob` it keeps nothing in memory instead,
+ * so the caller can keep the image somewhere else.
+ */
+export const storeBlob = async (id: string, blob: Blob): Promise<boolean> => {
+  const db = await openDb();
+  if (!db) return false;
+  return new Promise<boolean>((resolve) => {
+    try {
+      const tx = db.transaction(STORE, 'readwrite');
+      tx.oncomplete = () => resolve(true);
+      tx.onabort = () => resolve(false);
+      tx.onerror = () => resolve(false);
+      tx.objectStore(STORE).put(blob, id);
+    } catch {
+      resolve(false);
+    }
+  });
+};
+
 export const getPageBlob = async (id: string): Promise<Blob | null> => {
   const stored = await withStore<Blob>('readonly', (store) => store.get(id));
   if (stored instanceof Blob) return stored;

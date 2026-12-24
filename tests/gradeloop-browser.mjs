@@ -62,6 +62,25 @@ const photo = (seed, w = 2600, h = 1950) => {
   return c.toBuffer('image/jpeg', 92);
 };
 const PHOTOS = [1, 2, 3].map(s => put(`photo${s}.jpg`, photo(s)));
+/** The largest assignment allowed asks for 8 images, with a package just under 1 MB. Room for 12 here, for a margin. */
+const TWELVE = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(s => put(`eight${s}.jpg`, photo(s + 10)));
+const LARGEST = put('largest.json', (() => {
+  const p = packageFile();
+  p.problems[0].subsections[2].maxImages = 8;
+  p.problems[1].subsections[0].maxImages = 4;
+  const c = createCanvas(640, 400);
+  const x = c.getContext('2d');
+  const d = x.createImageData(640, 400);
+  let r = 5;
+  for (let i = 0; i < d.data.length; i += 1) { r = (r * 1103515245 + 12345) & 0x7fffffff; d.data[i] = i % 4 === 3 ? 255 : r >> 16; }
+  x.putImageData(d, 0, 0);
+  const png = c.toBuffer('image/png');
+  // A real picture, then bytes after its end, which decoders ignore, up to the size.
+  const room = 1048576 - 1000 - JSON.stringify(p).length;
+  const padded = Buffer.concat([png, Buffer.alloc(Math.max(0, Math.floor(room * 3 / 4) - png.length), 7)]);
+  p.problems[1].description += `\n![Noise that fills the package](data:image/png;base64,${padded.toString('base64')})`;
+  return JSON.stringify(p);
+})());
 const CLEAR = put('plot.png', (() => {
   const c = createCanvas(800, 600);
   const x = c.getContext('2d');
@@ -230,6 +249,60 @@ try {
     await typed(b, 0) === 'an hour of work' && await b.evaluate(`!!${PANEL}`), `answer now: ${JSON.stringify(await typed(b, 0))}`);
 
   if (!FAULTS_ONLY) {
+    // =====================================================
+    console.log('  the largest assignment allowed');
+    await b.open();
+    await b.evaluate(`localStorage.clear()`);
+    await b.open();
+    await loader(b, LARGEST);
+    await b.waitFor(`document.querySelectorAll('textarea').length === 5`, 'the largest assignment');
+    await type(b, 0, 'typed first');
+    await images(b, 0, TWELVE.slice(0, 5));
+    await b.until(shown(5), 60000);
+    await images(b, 1, TWELVE.slice(5, 8));
+    const all = await b.until(shown(8), 60000);
+    await sleep(2500);
+    const count = await b.evaluate(`Object.values((${STATE}).submissionData ?? {}).reduce((n, a) => n + (a.imageAnswers?.length ?? 0), 0)`);
+    const sizes = await b.evaluate(`({ stored: (localStorage.getItem('gradebridge_submission') ?? '').length,
+      images: [...document.querySelectorAll('img[alt^="Uploaded"]')].map(i => i.src.length), failed: /Auto-save failed/.test(document.body.innerText) })`);
+    console.log(`          (package ${(readFileSync(LARGEST).length / 1e6).toFixed(2)} MB; photographs ${TWELVE.slice(0, 8).map(p => (readFileSync(p).length / 1e6).toFixed(1)).join(', ')} MB, kept as ${(sizes.images.reduce((n, v) => n + v, 0) / 1e6).toFixed(2)} million characters; ${(sizes.stored / 1e6).toFixed(2)} million stored; autosave message: ${sizes.failed})`);
+    check('8 photographs and a 1 MB package are all in the autosave', all && count === 8, `on screen: ${all ? 8 : 'fewer'}, autosaved: ${count}`);
+    await b.open();
+    check('and survive a reload, with the typed answer', await b.until(shown(8), 8000) && await typed(b, 0) === 'typed first');
+    const before = await b.evaluate(`[...document.querySelectorAll('img[alt^="Uploaded"]')].map(i => i.src).join()`);
+    await images(b, 0, TWELVE.slice(8, 11));
+    await images(b, 1, TWELVE.slice(11));
+    await b.until(shown(12), 60000);
+    await sleep(3000);
+    await b.open();
+    check('12 photographs survive a reload too', await b.until(shown(12), 8000));
+    await b.evaluate(`[...document.querySelectorAll('button[title="Remove image"]')].slice(-1)[0].click()`);
+    await sleep(2500);
+    const KEYS = `new Promise(r => { const o = indexedDB.open('gradebridge_pages'); o.onsuccess = () => { const q = o.result.transaction('pages').objectStore('pages').getAllKeys(); q.onsuccess = () => { o.result.close(); r(q.result.length); }; }; })`;
+    check('a removed photograph is deleted from the store, and only that one', await b.evaluate(KEYS) === 11, String(await b.evaluate(KEYS)));
+    await b.open();
+    await b.until(shown(11), 8000);
+    const after = await b.evaluate(`[...document.querySelectorAll('img[alt^="Uploaded"]')].map(i => i.src).join()`);
+    check('the photographs come back byte for byte and in their order', before.split(',data:').slice(0, 5).join() === after.split(',data:').slice(0, 5).join());
+    await b.evaluate(`new Promise(r => { const o = indexedDB.open('gradebridge_pages'); o.onsuccess = () => { const t = o.result.transaction('pages', 'readwrite'); t.objectStore('pages').clear(); t.oncomplete = () => { o.result.close(); r(true); }; }; })`);
+    await b.open();
+    check('photographs the browser has lost are reported, and the typed answer is kept',
+      await b.until(`/WORDS 18: 11/.test(document.getElementById('load-refusal')?.innerText ?? '')`, 8000) && await typed(b, 0) === 'typed first');
+    // A browser without the larger store: small work is still saved, as before.
+    const { identifier } = await b.send('Page.addScriptToEvaluateOnNewDocument', { source: "Object.defineProperty(window, 'indexedDB', { value: undefined });" });
+    await loadFresh(b);
+    await images(b, 1, [CLEAR]);
+    await b.until(shown(1));
+    await sleep(1800);
+    await b.open();
+    check('without the larger store, a small image is still saved', await b.until(shown(1), 5000));
+    await b.send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
+
+    await loadFresh(b);
+    await type(b, 0, 'an hour of work');
+    await loader(b, PACKAGE_COPY);
+    await b.waitFor(`!!${PANEL}`, 'the question');
+
     // =====================================================
     console.log('  the questions, answered both ways');
     await b.shot('replace_question');

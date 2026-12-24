@@ -45,6 +45,8 @@ export const GRADELOOP_WORDING = {
   building: waiting('9'),
   /** 15. Under the image box, where the older line states a size limit that is gone. */
   imageKinds: waiting('15'),
+  /** 18. After a reload, when the browser no longer has some of the images. */
+  imagesMissing: (images: number): string => waiting('18', String(images)),
 } as const;
 
 /** The numbers still waiting for words, for the suite's report. */

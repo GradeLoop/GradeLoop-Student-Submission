@@ -345,6 +345,39 @@ await check('nothing hidden in the file is carried over: the kept image has no E
   assert(!jpeg.includes(Buffer.from('Exif\0\0', 'latin1')), 'EXIF');
 });
 
+const store = await (async () => {
+  const outfile = join(outDir, 'answerStore.mjs');
+  await build({ entryPoints: [join(REPO, 'services/answerStore.ts')], outfile, format: 'esm', target: 'es2022',
+    bundle: true, external: ['heic-to/csp'], logLevel: 'silent' });
+  return import(pathToFileURL(outfile).href);
+})();
+await check('the draft holds references, and the images come back unchanged and in order', async () => {
+  const disk = new Map(), stored = new Map();
+  await store.storeNewImages(answers(), stored, async (k, b) => { disk.set(k, b); return true; });
+  const draft = JSON.stringify(store.withReferences(answers(), stored));
+  assert(disk.size === 3 && !draft.includes('data:image'), draft.slice(0, 300));
+  same(await store.restoreImages(JSON.parse(draft), new Map(), async k => disk.get(k) ?? null), { data: answers(), missing: 0 }, 'restored');
+});
+await check('an image the larger store did not take stays in the draft', async () => {
+  const stored = new Map();
+  await store.storeNewImages(answers(), stored, async () => false);
+  same(store.withReferences(answers(), stored), answers(), 'draft');
+});
+await check('images the store has lost are counted, and the typed answers kept', async () => {
+  const stored = new Map();
+  await store.storeNewImages(answers(), stored, async () => true);
+  const r = await store.restoreImages(store.withReferences(answers(), stored), new Map(), async () => null);
+  same([r.missing, r.data.p0_s2.textAnswer, r.data.p0_s2.imageAnswers], [3, 'Plot attached.', []], 'restored');
+});
+await check('only an image no answer holds is given up', async () => {
+  const stored = new Map();
+  await store.storeNewImages(answers(), stored, async () => true);
+  const key = stored.get(answers().p1_s0.imageAnswers[0]);
+  const less = answers();
+  less.p1_s0.imageAnswers = [];
+  same([store.forgetUnused(less, stored), stored.size], [[key], 2], 'given up');
+});
+
 // =====================================================
 section('6. answers are not replaced without asking');
 const fall = fallSources().assignment;

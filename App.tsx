@@ -16,7 +16,7 @@ import {
 import { STORAGE_KEY, PRIVACY_KEY, VERSION } from './constants';
 import { IngestedPage, blobToDataUri, dataUriToBlob, ingestPage, rotatePageBlob } from './imageIngest';
 import { downloadBlob } from './downloadFile';
-import { clearPageBlobs, deletePageBlob, getPageBlob, putPageBlob, pruneExcept } from './pageStore';
+import { clearPageBlobs, deletePageBlob, getPageBlob, putPageBlob, pruneExcept, storeBlob } from './pageStore';
 import { DEMO_ASSIGNMENT, DEMO_LOADED_MESSAGE } from './demoAssignment';
 import { AlertTriangle, Download, ChevronLeft, Info, X, Monitor, Smartphone, Save } from 'lucide-react';
 import { isEncoded, decryptJson } from './cryptoService';
@@ -47,6 +47,7 @@ import {
 } from './services/gradeloopPackage';
 import { GRADELOOP_WORDING } from './services/gradeloopWording';
 import { redrawAnswerImage } from './services/answerImage';
+import { forgetUnused, restoreImages, storeNewImages, withReferences, type StoredImages } from './services/answerStore';
 import GradeLoopPanel from './components/GradeLoopPanel';
 import type { AnswerUpdate } from './components/SubmissionWidget';
 import LoadRefusalPanel from './components/LoadRefusalPanel';
@@ -132,6 +133,9 @@ interface DownloadAcks {
   /** Answers the fit gate: accept pages made smaller to fit their allotment. */
   fit: boolean;
 }
+
+const AUTOSAVE_FAILED =
+  'Auto-save failed — this browser is out of storage. Use "Save Backup" to keep your work.';
 
 const NO_ACKS: DownloadAcks = { shortfall: false, fit: false };
 
@@ -230,7 +234,14 @@ const App: React.FC = () => {
    */
   const [loadSerial, setLoadSerial] = useState(0);
   const loadSerialRef = useRef(0);
-  const nextLoad = (): void => { loadSerialRef.current += 1; setLoadSerial(loadSerialRef.current); };
+  const nextLoad = (): void => {
+    loadSerialRef.current += 1;
+    setLoadSerial(loadSerialRef.current);
+    storedImages.current = new Map();
+  };
+  /** GradeLoop: image answers already in the browser's larger store (`services/answerStore.ts`). */
+  const storedImages = useRef<StoredImages>(new Map());
+  const draftQueue = useRef<Promise<void>>(Promise.resolve());
   /** GradeLoop: images being prepared. Download waits for them. */
   const pendingImages = useRef(new Set<Promise<void>>());
   const trackPendingImage = (work: Promise<void>): void => {
@@ -393,7 +404,19 @@ const App: React.FC = () => {
       try {
         const parsed = JSON.parse(saved);
         // Only restore if version matches or simple check passes
-        if (parsed.submissionData) {
+        if (isGradeLoop(parsed.assignment) && parsed.submissionData) {
+          // The images come out of the larger store first, so what is shown is
+          // whole and nothing can be saved over it half restored.
+          const serial = loadSerialRef.current;
+          void restoreImages(parsed.submissionData, storedImages.current, getPageBlob).then(({ data, missing }) => {
+            if (serial !== loadSerialRef.current) return;
+            setState(prev => ({
+              ...prev, assignment: parsed.assignment, submissionData: data, pages: [], layout: null, crops: {},
+              lastSaved: parsed.lastSaved || null, privacyAcknowledged: true,
+            }));
+            if (missing > 0) setLoadRefusal({ kind: 'gradeloop', message: GRADELOOP_WORDING.imagesMissing(missing) });
+          }).catch(err => console.error('Failed to restore session', err));
+        } else if (parsed.submissionData) {
            const pages: PageRef[] = Array.isArray(parsed.pages) ? parsed.pages : [];
            const crops: Record<string, CropRef> =
              parsed.crops && typeof parsed.crops === 'object' ? parsed.crops : {};
@@ -433,7 +456,9 @@ const App: React.FC = () => {
     if (Object.keys(s.submissionData).length === 0 && s.pages.length === 0) return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        assignment: s.assignment, submissionData: s.submissionData, pages: s.pages,
+        assignment: s.assignment,
+        submissionData: isGradeLoop(s.assignment) ? withReferences(s.submissionData, storedImages.current) : s.submissionData,
+        pages: s.pages,
         layout: s.layout, crops: s.crops, lastSaved: new Date().toISOString(),
       }));
     } catch (err) {
@@ -446,8 +471,38 @@ const App: React.FC = () => {
     window.location.reload();
   }, [saveNow]);
 
+  /**
+   * GradeLoop's autosave: the images to the larger store, then the draft with a
+   * reference to each. One at a time, and abandoned if another assignment was
+   * loaded meanwhile. An image is deleted only after a draft without it is saved.
+   */
+  const saveGradeLoopDraft = useCallback((): void => {
+    draftQueue.current = draftQueue.current.then(async () => {
+      const s = latestState.current;
+      const serial = loadSerialRef.current;
+      const stored = storedImages.current;
+      if (!isGradeLoop(s.assignment) || Object.keys(s.submissionData).length === 0) return;
+      await storeNewImages(s.submissionData, stored, storeBlob);
+      if (serial !== loadSerialRef.current) return;
+      const lastSaved = new Date().toISOString();
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          assignment: s.assignment, submissionData: withReferences(s.submissionData, stored),
+          pages: [], layout: null, crops: {}, lastSaved,
+        }));
+        setState(now => ({ ...now, lastSaved }));
+      } catch (err) {
+        console.error('Autosave failed', err);
+        setStatusMessage(AUTOSAVE_FAILED);
+        return;
+      }
+      for (const key of forgetUnused(s.submissionData, stored)) await deletePageBlob(key);
+    }).catch(err => console.error('Autosave failed', err));
+  }, []);
+
   useEffect(() => {
     const timeoutId = setTimeout(() => {
+      if (isGradeLoop(state.assignment)) { saveGradeLoopDraft(); return; }
       if (Object.keys(state.submissionData).length > 0 || state.pages.length > 0) {
         const toSave = {
           assignment: state.assignment,
@@ -464,7 +519,7 @@ const App: React.FC = () => {
           // A silent autosave failure is how drafts disappear. Say so, and
           // point at the backup file, which does not use this quota.
           console.error('Autosave failed', err);
-          setStatusMessage('Auto-save failed — this browser is out of storage. Use "Save Backup" to keep your work.');
+          setStatusMessage(AUTOSAVE_FAILED);
         }
       }
     }, 1000);
@@ -824,6 +879,9 @@ const App: React.FC = () => {
 
   /** Starts a fresh submission on an assignment that has been accepted. */
   const applyAssignment = (assignment: Assignment, layout: StoredLayoutMap | null): void => {
+    // The images of a GradeLoop draft are cleared with the store just below, so
+    // the draft goes too: a reload must not bring it back without them.
+    if (isGradeLoop(latestState.current.assignment)) localStorage.removeItem(STORAGE_KEY);
     void clearPageBlobs();
     dropAllPageUrls();
     dropAllCropUrls();
