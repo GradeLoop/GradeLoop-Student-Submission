@@ -44,6 +44,9 @@ import {
   personalInfoUnconfirmedError,
 } from './personalInfo';
 import { CROP_FLAG_UNLABELLED, inkBoxJson, isGenericSheet, resolveGenericCrops } from './genericSheet';
+import {
+  GRADELOOP_SUBMISSION_FORMAT, answerOrNull, answersTooLong, isGradeLoop, isJpegDataUri,
+} from './gradeloopPackage';
 
 /**
  * Key a crop's bitmap is stored under. Pages use their own `PageRef.id`; crops
@@ -92,6 +95,19 @@ export const submissionBaseName = (assignmentId: string, isoTimestamp: string): 
 };
 
 /**
+ * What the finished file is called and handed over as.
+ *
+ * A GradeLoop submission is the same ZIP archive under the ending `.bsz`. Its
+ * type is a neutral one because a browser told `application/zip` may rename the
+ * file to match, or unpack it.
+ */
+export const submissionArchive = (
+  assignment: Assignment, baseName: string,
+): { fileName: string; mimeType: string } => (isGradeLoop(assignment)
+  ? { fileName: `${baseName}.bsz`, mimeType: 'application/octet-stream' }
+  : { fileName: `${baseName}.zip`, mimeType: 'application/zip' });
+
+/**
  * The two facts every name in the download is built from.
  *
  * **Extracted so the clock is read once.** The identity is computed first and
@@ -134,12 +150,16 @@ export interface SubmissionSources {
  */
 export const buildSubmissionJson = (s: SubmissionSources): Record<string, unknown> => {
   const convertedData: Record<string, { answer: string | null; images_submitted: number }> = {};
+  // Submission format 1.0: units by the package's own ids, and an answer with
+  // nothing in it is null however it came to be empty.
+  const gradeLoop = isGradeLoop(s.assignment) ? s.assignment : null;
 
   s.assignment.problems.forEach((problem, pIdx) => {
     problem.subsections.forEach((sub, sIdx) => {
       const internalKey = `p${pIdx}_s${sIdx}`;
-      const autograderKey = `p${pIdx}s${sIdx}`;
+      const autograderKey = gradeLoop ? sub.id : `p${pIdx}s${sIdx}`;
       const subData = s.submissionData[internalKey];
+      const textAnswer = gradeLoop ? answerOrNull(subData?.textAnswer) : subData?.textAnswer ?? null;
       const isAiGraded = typeof sub.submissionType === 'string' && AI_GRADED_TYPES.has(sub.submissionType);
 
       if (sub.submissionType === 'Image') {
@@ -149,7 +169,7 @@ export const buildSubmissionJson = (s: SubmissionSources): Record<string, unknow
         };
       } else if (sub.submissionType === 'Text and Image') {
         convertedData[autograderKey] = {
-          answer: subData?.textAnswer ?? null,
+          answer: textAnswer,
           images_submitted: subData?.imageAnswers?.length ?? 0,
         };
       } else if (isAiGraded) {
@@ -159,7 +179,7 @@ export const buildSubmissionJson = (s: SubmissionSources): Record<string, unknow
         };
       } else {
         convertedData[autograderKey] = {
-          answer: subData?.textAnswer ?? null,
+          answer: textAnswer,
           images_submitted: 0,
         };
       }
@@ -183,6 +203,12 @@ export const buildSubmissionJson = (s: SubmissionSources): Record<string, unknow
   // Gradescope's submitter; a mismatch is for instructor review". That check is
   // gone. A self-typed name never caught an impostor, only a typo.
   const submissionJson: Record<string, unknown> = {
+    // First, so a reader knows what it has before reading anything else. An
+    // Assignment Maker file's payload has neither key.
+    ...(gradeLoop ? {
+      format: GRADELOOP_SUBMISSION_FORMAT,
+      assignment_fingerprint: gradeLoop.assignment_fingerprint,
+    } : {}),
     course_code: s.assignment.courseCode,
     assignment_id: assignmentId,
     pdf_filename: pdfFilename,
@@ -372,6 +398,12 @@ export const packageIncompleteError = (what: string): Error => {
 };
 
 /**
+ * A typed answer is over its limit. The app names the units before it comes to
+ * this; here it is true of every caller, and nothing is shortened to fit.
+ */
+export const ANSWER_TOO_LONG = 'AnswerTooLong';
+
+/**
  * What a built archive is missing that it must carry, or null. Checked on
  * every build before the archive is handed back, whatever built it.
  */
@@ -512,6 +544,13 @@ export const buildSubmissionPackage = async (
     throw personalInfoUnconfirmedError();
   }
 
+  const tooLong = answersTooLong(sources.assignment, sources.submissionData);
+  if (tooLong.length > 0) {
+    const e = new Error(`Over the length limit: ${tooLong.map(u => u.unitId).join(', ')}`);
+    e.name = ANSWER_TOO_LONG;
+    throw e;
+  }
+
   // The identity, computed once and then pinned. Everything in the archive is
   // named from it, including the PDF entry. `now` is pinned onto the sources so
   // `buildSubmissionJson` reads the clock zero further times and the filename
@@ -596,17 +635,30 @@ export const buildSubmissionPackage = async (
       });
     }
   }
+  const gradeLoop = isGradeLoop(sources.assignment);
   for (let pIdx = 0; pIdx < sources.assignment.problems.length; pIdx++) {
     const problem = sources.assignment.problems[pIdx];
     for (let sIdx = 0; sIdx < problem.subsections.length; sIdx++) {
       const sub = problem.subsections[sIdx];
       if (sub.submissionType === 'Image' || sub.submissionType === 'Text and Image') {
-        const autograderKey = `p${pIdx}s${sIdx}`;
+        const autograderKey = gradeLoop ? sub.id : `p${pIdx}s${sIdx}`;
         const images = sources.submissionData[`p${pIdx}_s${sIdx}`]?.imageAnswers ?? [];
         for (let imgIdx = 0; imgIdx < images.length; imgIdx++) {
-          const downsampled = await assets.downsampleImage(images[imgIdx]);
+          let downsampled: string;
+          try {
+            downsampled = await assets.downsampleImage(images[imgIdx]);
+          } catch (err) {
+            if (!gradeLoop) throw err;
+            throw packageIncompleteError(`image ${imgIdx + 1} of ${autograderKey} could not be read.`);
+          }
+          // An entry named .jpg that holds something else would be handed in as
+          // the student's answer and open for nobody.
+          if (gradeLoop && !isJpegDataUri(downsampled)) {
+            throw packageIncompleteError(`image ${imgIdx + 1} of ${autograderKey} did not come out as a JPEG.`);
+          }
           rest.push({
-            name: `${autograderKey}_image_${imgIdx}.jpg`,
+            // Format 1.0 counts images from 1.
+            name: `${autograderKey}_image_${gradeLoop ? imgIdx + 1 : imgIdx}.jpg`,
             data: downsampled.replace(/^data:[^;]+;base64,/, ''),
             base64: true,
           });

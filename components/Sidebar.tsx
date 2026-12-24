@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Upload, FileJson, Save, RefreshCw, Trash2, ArrowLeft, Sparkles, HelpCircle } from 'lucide-react';
 import { AppState } from '../types';
 import { VERSION } from '../constants';
+import { isGradeLoop } from '../services/gradeloopPackage';
 import { LaTeXCheatsheet } from './LaTeXCheatsheet';
 
 interface SidebarProps {
@@ -33,6 +34,18 @@ const Sidebar: React.FC<SidebarProps> = ({
 
   const handleAssignmentClick = () => assignmentInputRef.current?.click();
   const handleWorkClick = () => workInputRef.current?.click();
+
+  /**
+   * Hands over the picked file. A browser says nothing when the same file is
+   * picked twice, so with a GradeLoop assignment open the box is emptied: a
+   * student who kept their answers when asked can still change their mind.
+   */
+  const pick = (input: HTMLInputElement, load: (file: File) => void | Promise<void>): void => {
+    const file = input.files?.[0];
+    if (!file) return;
+    if (isGradeLoop(state.assignment)) input.value = '';
+    void load(file);
+  };
 
   // `h-full` and the internal scroll only apply once the sidebar is a
   // viewport-height column beside the content (lg and up). Stacked above the
@@ -116,7 +129,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           {/* The student is given a zip — the `student/` folder of the
               instructor's export, the same file they printed the PDF from. A
               bare assignment_spec.json still loads, so both are accepted. */}
-          <input type="file" ref={assignmentInputRef} onChange={(e) => e.target.files?.[0] && void onLoadAssignment(e.target.files[0])} accept=".zip,.json,application/zip,application/json" className="hidden" />
+          <input type="file" ref={assignmentInputRef} onChange={(e) => pick(e.target, onLoadAssignment)} accept=".zip,.json,application/zip,application/json" className="hidden" />
         </div>
 
         {/* Actions */}
@@ -130,7 +143,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                 <FileJson className="w-4 h-4" /> Load Work
              </button>
            </div>
-           <input type="file" ref={workInputRef} onChange={(e) => e.target.files?.[0] && onLoadWork(e.target.files[0])} accept=".json" className="hidden" />
+           <input type="file" ref={workInputRef} onChange={(e) => pick(e.target, onLoadWork)} accept=".json" className="hidden" />
            
            <button onClick={onClearWork} className="w-full flex items-center justify-center gap-2 text-red-400 hover:bg-red-950/30 hover:text-red-300 p-2 rounded border border-transparent hover:border-red-900 transition-colors text-xs">
               <Trash2 className="w-4 h-4" /> Clear All Data

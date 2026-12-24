@@ -323,4 +323,6 @@ export interface BackupData {
   layout?: StoredLayoutMap | null;
   crops?: Record<string, CropRef>;
   crop_images?: Record<string, string>;  // region_id → data URI
+  /** GradeLoop assignments only: which published assignment this work answers. */
+  assignment_fingerprint?: string;
 }

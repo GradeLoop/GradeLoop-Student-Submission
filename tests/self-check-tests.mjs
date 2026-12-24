@@ -159,7 +159,8 @@ await checkAsync('App: the archive about to be saved is checked, and the result 
   const chk = APP.indexOf('const checked = await checkBuiltSuitcase(zipBlob, isGeneric).catch(() => null);');
   const save = APP.indexOf('downloadBlob(zipBlob');
   assert(gen > 0 && chk > gen && save > chk, 'not checked between building and saving');
-  assert(/downloadBlob\(zipBlob, `\$\{baseName\}\.zip`\);\s*if \(checked\) setSelfCheck\(checked\);/.test(APP), 'result not shown after saving');
+  // The name is `submissionArchive`'s: `.zip`, or `.bsz` for GradeLoop (tests/gradeloop-tests.mjs).
+  assert(/downloadBlob\(zipBlob, archive\.fileName\);\s*if \(checked\) setSelfCheck\(checked\);/.test(APP), 'result not shown after saving');
   assert(/<SelfCheckPanel result=\{selfCheck\}/.test(APP), 'panel not rendered');
 });
 

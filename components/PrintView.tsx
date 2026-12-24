@@ -3,6 +3,7 @@ import { Assignment, SubmissionData, Problem, Subsection, SubmissionType } from 
 import { SUBMISSION_TYPES } from '../constants';
 import { LatexContent } from './KatexRenderer';
 import { handwrittenPreviewNote } from '../services/previewWording';
+import { isGradeLoop } from '../services/gradeloopPackage';
 
 interface PrintViewProps {
   assignment: Assignment;
@@ -77,6 +78,9 @@ const PrintView: React.FC<PrintViewProps> = ({ assignment, submissionData, handw
   }
 
   const totalPoints = calculateTotalPoints(assignment.problems);
+  // A GradeLoop package names every problem and part in full; nothing is
+  // numbered here by position.
+  const gradeLoop = isGradeLoop(assignment);
 
   // --- Internal Components ---
 
@@ -214,11 +218,11 @@ const PrintView: React.FC<PrintViewProps> = ({ assignment, submissionData, handw
 
                  return (
                    <React.Fragment key={sIdx}>
-                      <Page title={assignment.courseCode} subtitle={`Problem ${pIdx + 1} - Part (${String.fromCharCode(97 + sIdx)})`}>
+                      <Page title={assignment.courseCode} subtitle={gradeLoop ? sub.name || problem.name : `Problem ${pIdx + 1} - Part (${String.fromCharCode(97 + sIdx)})`}>
                          {/* Problem header — only on first subsection page */}
                          {isFirstSub && (
                            <div className="flex justify-between items-baseline mb-4 border-b-2 border-gray-100 pb-3 flex-none">
-                             <h3 className="text-2xl font-bold text-black">Problem {pIdx + 1}{problem.name ? `: ${problem.name}` : ''}</h3>
+                             <h3 className="text-2xl font-bold text-black">{gradeLoop ? problem.name : <>Problem {pIdx + 1}{problem.name ? `: ${problem.name}` : ''}</>}</h3>
                              <span className="text-base font-bold text-gray-600 bg-gray-100 px-3 py-1 rounded">{problemPoints} pts</span>
                            </div>
                          )}
@@ -229,10 +233,12 @@ const PrintView: React.FC<PrintViewProps> = ({ assignment, submissionData, handw
                          )}
 
                          <div className="text-2xl font-bold mb-4 text-gray-900 flex items-center gap-3 flex-none">
+                            {gradeLoop ? <span>{sub.name}</span> : <>
                             <span className="bg-gray-900 text-white w-10 h-10 flex items-center justify-center rounded-full text-xl">
                               {String.fromCharCode(97 + sIdx)}
                             </span>
                             <span>Part {String.fromCharCode(97 + sIdx)}{sub.name ? `: ${sub.name}` : ''}</span>
+                            </>}
                             <span className="text-lg font-normal text-gray-500 ml-auto">({sub.points} points)</span>
                          </div>
 
@@ -258,7 +264,7 @@ const PrintView: React.FC<PrintViewProps> = ({ assignment, submissionData, handw
                         const isLast = imgIdx === maxImages - 2;
 
                         return (
-                          <Page key={`sub-extra-${imgIdx}`} title={assignment.courseCode} subtitle={`Problem ${pIdx + 1}(${String.fromCharCode(97 + sIdx)}) - Image ${actualImageIndex + 1}`}>
+                          <Page key={`sub-extra-${imgIdx}`} title={assignment.courseCode} subtitle={gradeLoop ? `${sub.name || problem.name} - Image ${actualImageIndex + 1}` : `Problem ${pIdx + 1}(${String.fromCharCode(97 + sIdx)}) - Image ${actualImageIndex + 1}`}>
                                 <div className="text-sm text-gray-500 mb-2 font-bold uppercase tracking-wider flex-none">
                                   Image {actualImageIndex + 1} of {maxImages}
                                 </div>

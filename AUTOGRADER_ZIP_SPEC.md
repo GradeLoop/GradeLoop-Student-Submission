@@ -1017,6 +1017,45 @@ this part's label.**
 
 ---
 
+## 12. Submissions to a GradeLoop assignment: format 1.0
+
+**Everything above describes a submission to an Assignment Maker file, and none
+of it changes.** An assignment published by GradeLoop is answered in the same
+app, and its submission is the electronic archive of sections 1 to 4 with these
+differences and no others:
+
+| | Assignment Maker, v7.4 | GradeLoop, format 1.0 |
+|---|---|---|
+| File ending | `.zip` | `.bsz` (the same ZIP container) |
+| First two payload keys | absent | `format`, always `"gradeloop-submission-1.0"`; `assignment_fingerprint`, 64 lowercase hex, copied unchanged from the package |
+| Keys of `submission_data` | by position, `p0s0` | the package's unit ids, `q00`, every unit present |
+| An answer with nothing in it | `null` or `""` | `null`, also when it holds only spaces or line breaks |
+| Image entries | `p0s0_image_0.jpg`, from 0 | `q00_image_1.jpg`, from 1 |
+| Length of a typed answer | no limit | at most the unit's `max_characters`, 4,000 when the package has none |
+
+**`format` tells the two apart.** A payload without it is v7.4 or earlier.
+
+The payload's keys are a closed list, in this order: `format`,
+`assignment_fingerprint`, `course_code`, `assignment_id`, `pdf_filename`,
+`ai_feedback`, `submission_data`, `last_saved`, `personal_info_confirmed`,
+`personal_info_wording`, `app_version`, `files`. Each unit has exactly
+`answer` and `images_submitted`.
+
+- **Length** is counted in Unicode characters, with a line break as one. The app
+  refuses to build a file with an answer over its limit and never shortens one.
+- **Images** are JPEGs, at most 1920 pixels on the long side, on white, redrawn
+  by the app so that nothing hidden in the student's file is carried over. The
+  app refuses to build a file with an entry that is not a JPEG.
+- **Math** in an answer is typed between dollar signs and is carried as typed.
+  What counts as math is `services/mathDelimiters.ts`; worked examples, broken
+  ones included, are in `tests/fixtures/gradeloop_math_examples.json`.
+
+`tests/fixtures/gradeloop_submission_golden.bsz` is a complete example, built
+from `tests/fixtures/gradeloop_package.json`. Its image and PDF entries hold
+made-up bytes; the payload, the names and the hashes are real.
+
+---
+
 ## Provenance
 
 Every number, filename and value above was read out of

@@ -262,7 +262,7 @@ const decoderAppliesExif = (path: 'bitmap' | 'img'): Promise<boolean> => {
   return decoderApplies[path]!;
 };
 
-const decodeBlob = async (blob: Blob): Promise<Decoded> => {
+export const decodeBlob = async (blob: Blob): Promise<Decoded> => {
   if (typeof createImageBitmap === 'function') {
     try {
       const bitmap = await createImageBitmap(blob);

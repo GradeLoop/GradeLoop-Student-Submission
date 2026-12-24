@@ -1,0 +1,41 @@
+{
+  "format": "gradeloop-student-package-1.0",
+  "assignment_fingerprint": "3f9a1c0b5d7e2468ace013579bdf02468ace13579bdf0123456789abcdef0a1b",
+  "id": "invented-hw1",
+  "courseCode": "TEST6",
+  "title": "Homework 1",
+  "term": "Winter 2027",
+  "kind": "homework",
+  "inputMode": "electronic",
+  "preamble": "Use $V_T = 25$ mV throughout.\nShow units.",
+  "problems": [
+    {
+      "id": "1",
+      "name": "Problem 1: Common-emitter stage",
+      "description": "The stage below runs at 1 mA.\n![A square that stands for a circuit](data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==)\nAnswer each part.",
+      "subsections": [
+        { "id": "q00", "name": "1(a)", "description": "Find the gain.", "points": 5, "submissionType": "Text", "max_characters": 4000 },
+        { "id": "q01", "name": "1(b)(i)", "description": "Explain the change with temperature.", "points": 2.5, "submissionType": "Text", "minWords": 50, "max_characters": 4000 },
+        { "id": "q02", "name": "1(b)(ii)", "description": "Plot it and say what you see.", "points": 10, "submissionType": "Text and Image", "maxImages": 2, "max_characters": 4000 }
+      ]
+    },
+    {
+      "id": "2",
+      "name": "Problem 2: Sketch",
+      "description": "Sketch the output for a 10 mV input.",
+      "subsections": [
+        { "id": "q03", "name": "2", "description": "", "points": 5, "submissionType": "Image", "maxImages": 1 }
+      ]
+    },
+    {
+      "id": "3",
+      "name": "Problem 3: Two short answers",
+      "description": "",
+      "subsections": [
+        { "id": "q04", "name": "3(a)", "description": "State one limit.", "points": 1, "submissionType": "Text", "max_characters": 200 },
+        { "id": "q05", "name": "3(b)", "description": "State another.", "points": 1, "submissionType": "Text", "max_characters": 200 }
+      ]
+    }
+  ],
+  "reference": "Thermal voltage: $V_T = kT/q$."
+}

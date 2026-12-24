@@ -7,6 +7,7 @@ import PageUploader from './components/PageUploader';
 import CropReview from './components/CropReview';
 import GenericPageReview from './components/GenericPageReview';
 import PrintView from './components/PrintView';
+import { LatexContent } from './components/KatexRenderer';
 import { PrivacyNotice } from './components/PrivacyNotice';
 import {
   AppState, Assignment, CropRef, PageRef, StoredLayoutMap, StudentReview,
@@ -39,11 +40,20 @@ import {
   mergeRecutCrops, toggleGenericPart,
 } from './services/genericSheet';
 import { GENERIC_WORDING } from './services/genericWording';
-import { assignmentLoadRefusal, type LoadRefusal } from './services/loadRefusal';
+import { assignmentLoadRefusal, gradeLoopLoadRefusal, type LoadRefusal } from './services/loadRefusal';
+import {
+  answersTooLong, asksBeforeReplacing, backupMatch, declaresFormat, fingerprintOf, isGradeLoop, readGradeLoopPackage,
+  type TooLongAnswer,
+} from './services/gradeloopPackage';
+import { GRADELOOP_WORDING } from './services/gradeloopWording';
+import { redrawAnswerImage } from './services/answerImage';
+import GradeLoopPanel from './components/GradeLoopPanel';
+import type { AnswerUpdate } from './components/SubmissionWidget';
 import LoadRefusalPanel from './components/LoadRefusalPanel';
 import { initQrReader } from './services/qrDecode';
 import {
-  PACKAGE_INCOMPLETE, SUBMISSION_ZIP_OPTIONS, buildSubmissionPackage, cropBlobKey, cropList, submissionBaseName,
+  ANSWER_TOO_LONG, PACKAGE_INCOMPLETE, SUBMISSION_ZIP_OPTIONS, buildSubmissionPackage, cropBlobKey, cropList,
+  submissionArchive, submissionBaseName,
 } from './services/submissionPackage';
 import PackageIncomplete from './components/PackageIncomplete';
 import SelfCheckPanel from './components/SelfCheckPanel';
@@ -210,6 +220,24 @@ const App: React.FC = () => {
   const [staleOnLoad, setStaleOnLoad] = useState(false);
   const [staleGate, setStaleGate] = useState(false);
 
+  /** GradeLoop: typed answers over their limit when Download was pressed. */
+  const [tooLong, setTooLong] = useState<TooLongAnswer[] | null>(null);
+  /** GradeLoop: a load that would replace answers, waiting for the student. */
+  const [replaceAsk, setReplaceAsk] = useState<{ kind: 'replace' | 'other-backup'; go: () => void } | null>(null);
+  /**
+   * Counts loads. An image still being prepared when another assignment or a
+   * backup is loaded belongs to the work that was replaced, and is dropped.
+   */
+  const [loadSerial, setLoadSerial] = useState(0);
+  const loadSerialRef = useRef(0);
+  const nextLoad = (): void => { loadSerialRef.current += 1; setLoadSerial(loadSerialRef.current); };
+  /** GradeLoop: images being prepared. Download waits for them. */
+  const pendingImages = useRef(new Set<Promise<void>>());
+  const trackPendingImage = (work: Promise<void>): void => {
+    pendingImages.current.add(work);
+    void work.finally(() => pendingImages.current.delete(work));
+  };
+
   /** region_id currently being re-cut, so the review row can say so. */
   const [cropBusy, setCropBusy] = useState<string | null>(null);
 
@@ -217,6 +245,8 @@ const App: React.FC = () => {
   // The generic answer page: handwritten AND `sheet: "generic"`. Every branch
   // below that reads this is additive; with it false, the app is unchanged.
   const isGeneric = isGenericSheet(state.assignment);
+  // An assignment published by GradeLoop. The same rule: null, and nothing changes.
+  const gradeLoop = isGradeLoop(state.assignment) ? state.assignment : null;
 
   // Whether the tick still covers what is on screen. Recomputed only when an
   // answer, a page or a crop actually changes (reference identity), which is
@@ -450,6 +480,15 @@ const App: React.FC = () => {
         ...prev.submissionData,
         [id]: data
       }
+    }));
+  };
+
+  /** GradeLoop: changes an answer from what it is now, unless another load came first. */
+  const updateAnswer: AnswerUpdate = (id, change) => {
+    if (loadSerial !== loadSerialRef.current) return;
+    setState(prev => ({
+      ...prev,
+      submissionData: { ...prev.submissionData, [id]: change(prev.submissionData[id] ?? {}) },
     }));
   };
 
@@ -783,6 +822,31 @@ const App: React.FC = () => {
     }
   };
 
+  /** Starts a fresh submission on an assignment that has been accepted. */
+  const applyAssignment = (assignment: Assignment, layout: StoredLayoutMap | null): void => {
+    void clearPageBlobs();
+    dropAllPageUrls();
+    dropAllCropUrls();
+    nextLoad();
+    setState(prev => ({
+      ...prev, assignment, submissionData: {}, pages: [], layout, crops: {},
+    }));
+  };
+
+  /**
+   * GradeLoop: asks before a load replaces answers. True when it asked, and the
+   * load is then the student's to allow.
+   *
+   * GUARD DIRECTION: **destructive**, fails CLOSED. Asked in the page, so
+   * nothing but the student can answer it.
+   */
+  const askedToReplace = (incoming: Assignment | null, go: () => void): boolean => {
+    const now = latestState.current;
+    if (!asksBeforeReplacing(now.assignment, incoming, now)) return false;
+    setReplaceAsk({ kind: 'replace', go });
+    return true;
+  };
+
   /**
    * The student loads ONE file: the `student/` folder of the instructor's
    * export, zipped — the same file they printed the PDF from. The zip carries
@@ -836,6 +900,21 @@ const App: React.FC = () => {
           return;
         }
 
+        // A file that says its own format is GradeLoop's. Read by its own rules,
+        // and refused in the page alone: the panel cannot be suppressed.
+        if (declaresFormat(decoded)) {
+          const read = readGradeLoopPackage(decoded);
+          if (read.ok === false) {
+            console.warn('GradeLoop package refused:', read.detail);
+            setLoadRefusal(gradeLoopLoadRefusal(read));
+            return;
+          }
+          const accepted = read.assignment;
+          const go = (): void => applyAssignment(accepted, null);
+          if (!askedToReplace(accepted, go)) go();
+          return;
+        }
+
         const json = decoded as Assignment;
         // Basic validation
         if (!json.problems || !json.title || !json.courseCode) {
@@ -879,6 +958,8 @@ const App: React.FC = () => {
           return;
         }
 
+        if (askedToReplace(json, () => applyAssignment(json, layout))) return;
+
         // Loading an assignment starts a fresh submission. Answers have always
         // been cleared here; pages are photographs, so ask before dropping them.
         // Asked last, once the file is known to be one this app will accept:
@@ -896,12 +977,7 @@ const App: React.FC = () => {
           return;
         }
 
-        void clearPageBlobs();
-        dropAllPageUrls();
-        dropAllCropUrls();
-        setState(prev => ({
-          ...prev, assignment: json, submissionData: {}, pages: [], layout, crops: {},
-        }));
+        applyAssignment(json, layout);
       } catch (err) {
         // A bundle or map problem already says exactly what is wrong and what
         // to do about it; do not bury it under the generic advice.
@@ -922,15 +998,13 @@ const App: React.FC = () => {
   const handleLoadDemo = () => {
     setLoadRefusal(null);
     // Load the demo assignment directly without file upload
-    void clearPageBlobs();
-    dropAllPageUrls();
-    dropAllCropUrls();
-    setState(prev => ({
-      ...prev, assignment: DEMO_ASSIGNMENT, submissionData: {}, pages: [], layout: null, crops: {},
-    }));
-    setStatusMessage(DEMO_LOADED_MESSAGE);
-    // Clear the message after 5 seconds
-    setTimeout(() => setStatusMessage(''), 5000);
+    const go = (): void => {
+      applyAssignment(DEMO_ASSIGNMENT, null);
+      setStatusMessage(DEMO_LOADED_MESSAGE);
+      // Clear the message after 5 seconds
+      setTimeout(() => setStatusMessage(''), 5000);
+    };
+    if (!askedToReplace(DEMO_ASSIGNMENT, go)) go();
   };
 
   const handleExportWork = async () => {
@@ -942,6 +1016,8 @@ const App: React.FC = () => {
       exported_at: new Date().toISOString(),
       version: VERSION
     };
+    const fingerprint = fingerprintOf(state.assignment);
+    if (fingerprint) backup.assignment_fingerprint = fingerprint;
 
     // A backup that omitted the pages would send a student who restores it
     // back out to re-photograph everything, so carry the bitmaps too — and the
@@ -985,6 +1061,54 @@ const App: React.FC = () => {
     );
   };
 
+  /** Puts a backup's work on screen. Every question about it has been answered. */
+  const applyBackup = async (backupData: BackupData): Promise<void> => {
+    // Pages, when the backup carries them. Written back into IndexedDB so
+    // they behave exactly like freshly uploaded pages from here on.
+    const restoredPages = Array.isArray(backupData.pages) ? backupData.pages : [];
+    const restoredCrops = backupData.crops ?? {};
+    if (restoredPages.length > 0 || Object.keys(restoredCrops).length > 0) {
+      setStatusMessage('Restoring your pages...');
+      await clearPageBlobs();
+      dropAllPageUrls();
+      dropAllCropUrls();
+      for (const page of restoredPages) {
+        const dataUri = backupData.page_images?.[page.id];
+        if (!dataUri) continue;
+        try {
+          const pageBlob = dataUriToBlob(dataUri);
+          await putPageBlob(page.id, pageBlob);
+          setPageUrl(page.id, pageBlob);
+        } catch (err) {
+          console.error(`Could not restore page ${page.id}`, err);
+        }
+      }
+      for (const regionId of Object.keys(restoredCrops)) {
+        const dataUri = backupData.crop_images?.[regionId];
+        if (!dataUri) continue;
+        try {
+          const cropBlob = dataUriToBlob(dataUri);
+          await putPageBlob(cropKey(regionId), cropBlob);
+          setCropUrl(regionId, cropBlob);
+        } catch (err) {
+          console.error(`Could not restore crop ${regionId}`, err);
+        }
+      }
+      setStatusMessage('');
+    }
+
+    nextLoad();
+    setState(prev => ({
+      ...prev,
+      submissionData: backupData.submission_data,
+      pages: restoredPages.length > 0 ? renumberPages(restoredPages) : prev.pages,
+      layout: backupData.layout ?? prev.layout,
+      crops: Object.keys(restoredCrops).length > 0 ? restoredCrops : prev.crops,
+      lastSaved: new Date().toISOString()
+    }));
+    alert("Work restored successfully!");
+  };
+
   const handleLoadWork = (file: File) => {
     setLoadRefusal(null);
     const reader = new FileReader();
@@ -1016,6 +1140,18 @@ const App: React.FC = () => {
 
         const backupData = json as BackupData;
 
+        // GradeLoop: the fingerprint says which assignment the work answers.
+        // GUARD DIRECTION: **constructive**, and it asks rather than refuses:
+        // an assignment published again has a new fingerprint, and the student
+        // must still be able to load their own work into it.
+        const match = backupMatch(latestState.current.assignment, backupData.assignment_fingerprint);
+        if (match !== 'not-gradeloop') {
+          const go = (): void => { void applyBackup(backupData); };
+          if (match === 'other') setReplaceAsk({ kind: 'other-backup', go });
+          else if (!askedToReplace(latestState.current.assignment, go)) go();
+          return;
+        }
+
         // We need the assignment structure to render
         // GUARD DIRECTION: **constructive** (restoring the student's answers),
         // fails CLOSED. **This one is on the wrong side of the rule** — a
@@ -1045,49 +1181,7 @@ const App: React.FC = () => {
           }
         }
 
-        // Pages, when the backup carries them. Written back into IndexedDB so
-        // they behave exactly like freshly uploaded pages from here on.
-        const restoredPages = Array.isArray(backupData.pages) ? backupData.pages : [];
-        const restoredCrops = backupData.crops ?? {};
-        if (restoredPages.length > 0 || Object.keys(restoredCrops).length > 0) {
-          setStatusMessage('Restoring your pages...');
-          await clearPageBlobs();
-          dropAllPageUrls();
-          dropAllCropUrls();
-          for (const page of restoredPages) {
-            const dataUri = backupData.page_images?.[page.id];
-            if (!dataUri) continue;
-            try {
-              const pageBlob = dataUriToBlob(dataUri);
-              await putPageBlob(page.id, pageBlob);
-              setPageUrl(page.id, pageBlob);
-            } catch (err) {
-              console.error(`Could not restore page ${page.id}`, err);
-            }
-          }
-          for (const regionId of Object.keys(restoredCrops)) {
-            const dataUri = backupData.crop_images?.[regionId];
-            if (!dataUri) continue;
-            try {
-              const cropBlob = dataUriToBlob(dataUri);
-              await putPageBlob(cropKey(regionId), cropBlob);
-              setCropUrl(regionId, cropBlob);
-            } catch (err) {
-              console.error(`Could not restore crop ${regionId}`, err);
-            }
-          }
-          setStatusMessage('');
-        }
-
-        setState(prev => ({
-          ...prev,
-          submissionData: backupData.submission_data,
-          pages: restoredPages.length > 0 ? renumberPages(restoredPages) : prev.pages,
-          layout: backupData.layout ?? prev.layout,
-          crops: Object.keys(restoredCrops).length > 0 ? restoredCrops : prev.crops,
-          lastSaved: new Date().toISOString()
-        }));
-        alert("Work restored successfully!");
+        await applyBackup(backupData);
       } catch (err) {
         alert(
           "Could not read file.\n\n" +
@@ -1107,6 +1201,7 @@ const App: React.FC = () => {
     if (window.confirm("Are you sure you want to clear all work? This cannot be undone.")) {
       if (window.confirm("Really delete everything? Type 'YES' to confirm if you are unsure, or just click OK.")) {
          localStorage.removeItem(STORAGE_KEY);
+         nextLoad();
          void clearPageBlobs();
          dropAllPageUrls();
          dropAllCropUrls();
@@ -1217,8 +1312,25 @@ const App: React.FC = () => {
    * `onClick`, and a positional argument there would receive the click event.
    * See `DownloadAcks` for why that argument is an object.
    */
-  const runSubmissionDownload = async (ack: DownloadAcks) => {
+  const runSubmissionDownload = async (ack: DownloadAcks): Promise<void> => {
     if (!state.assignment) return;
+
+    // GradeLoop: an image picked a moment ago is part of the answer. Wait for
+    // it, then start again from the render that holds it.
+    if (pendingImages.current.size > 0) {
+      await Promise.allSettled([...pendingImages.current]);
+      await new Promise(resolve => setTimeout(resolve, 50));
+      return latestDownload.current(ack);
+    }
+
+    // GradeLoop: an answer over its limit would be held on arrival. Named here,
+    // before anything is built, and never shortened. In the page, so the
+    // refusal is always seen and says what to do about it.
+    const over = answersTooLong(state.assignment, state.submissionData);
+    if (over.length > 0) {
+      setTooLong(over);
+      return;
+    }
 
     // Phase 0: the personal-information confirmation (work order 2026-09-21
     // §6). **The one step that blocks a download**, and first, so a student who
@@ -1291,9 +1403,9 @@ const App: React.FC = () => {
           crops: state.crops,
           personalInfoConfirmation: personalInfo,
         },
-        { pdfBytes, readBlob: getPageBlob, downsampleImage },
+        { pdfBytes, readBlob: getPageBlob, downsampleImage: gradeLoop ? redrawAnswerImage : downsampleImage },
       );
-      const baseName = built.baseName;
+      const archive = submissionArchive(state.assignment, built.baseName);
 
       // Phase 2a: say what is missing, BEFORE the file is written.
       //
@@ -1359,14 +1471,16 @@ const App: React.FC = () => {
         return;
       }
 
-      const zipBlob = await built.zip.generateAsync({ type: 'blob', ...SUBMISSION_ZIP_OPTIONS });
+      const zipBlob = await built.zip.generateAsync({
+        type: 'blob', ...SUBMISSION_ZIP_OPTIONS, mimeType: archive.mimeType,
+      });
 
       // Phase 1.6: read back the archive about to be saved, before the student
       // is told to upload it. It informs and never blocks, so a check that
       // cannot run is no reason to withhold the file.
       const checked = await checkBuiltSuitcase(zipBlob, isGeneric).catch(() => null);
 
-      downloadBlob(zipBlob, `${baseName}.zip`);
+      downloadBlob(zipBlob, archive.fileName);
       if (checked) setSelfCheck(checked);
       // The attempt is over, so the acknowledgements it carried expire with it.
       setGateAcks(NO_ACKS);
@@ -1374,7 +1488,7 @@ const App: React.FC = () => {
       setStatusMessage("Submission package created — confirm the download if your browser asks.");
       alert(
         `Submission package created.\n\n` +
-        `File: ${baseName}.zip\n\n` +
+        `File: ${archive.fileName}\n\n` +
         `If your browser asks whether to download it, confirm. It saves wherever your ` +
         `browser puts downloads — the Files app on a phone, the Downloads folder on a computer.\n\n` +
         // **A handwritten submission contains no PDF**, and this sentence told
@@ -1387,9 +1501,13 @@ const App: React.FC = () => {
         (isHandwritten
           ? `This ZIP contains your page photographs, the answers cut from ` +
             `them, and your submission data.\n`
+          : gradeLoop
+          ? `${GRADELOOP_WORDING.downloadContents}\n`
           : `This ZIP contains your PDF and submission data.\n`) +
-        `Submit this ZIP file as your instructor has told you to, for example by ` +
-        `uploading it to your course's assignment page.\n\n` +
+        (gradeLoop
+          ? `${GRADELOOP_WORDING.downloadSubmit}\n\n`
+          : `Submit this ZIP file as your instructor has told you to, for example by ` +
+            `uploading it to your course's assignment page.\n\n`) +
         `Check you have the file before you close this page.`
       );
       setTimeout(() => setStatusMessage(''), 6000);
@@ -1402,6 +1520,9 @@ const App: React.FC = () => {
       if (error instanceof Error && error.name === PERSONAL_INFO_UNCONFIRMED) {
         setStatusMessage('');
         setPersonalInfoPrompt(true);
+      } else if (error instanceof Error && error.name === ANSWER_TOO_LONG) {
+        setStatusMessage('');
+        setTooLong(answersTooLong(state.assignment, state.submissionData));
       } else if (error instanceof Error && error.name === PACKAGE_INCOMPLETE) {
         // The answers PDF or `fixed_layout` (or the electronic PDF) did not
         // build, and the builder handed back no archive: nothing was saved.
@@ -1416,6 +1537,10 @@ const App: React.FC = () => {
       setPdfProgress({ active: false, phase: 'pdf', current: 0, total: 0 });
     }
   };
+
+  /** The download as the latest render has it, for one that had to wait. */
+  const latestDownload = useRef(runSubmissionDownload);
+  latestDownload.current = runSubmissionDownload;
 
   /** What the buttons call. Zero-arg, so an event can never become the flag. */
   const handleDownloadForGradescope = (): void => { void runSubmissionDownload(NO_ACKS); };
@@ -1539,6 +1664,32 @@ const App: React.FC = () => {
         />
       )}
 
+      {/* GradeLoop: a typed answer is over its limit; nothing was built. */}
+      {tooLong && (
+        <GradeLoopPanel
+          heading={GRADELOOP_WORDING.tooLongHeading}
+          body={GRADELOOP_WORDING.tooLongBody}
+          items={tooLong.map(u => GRADELOOP_WORDING.tooLongUnit(u.name, u.characters, u.limit))}
+          safe={{ label: GRADELOOP_WORDING.tooLongClose, onClick: () => setTooLong(null) }}
+        />
+      )}
+
+      {/* GradeLoop: this load would replace the student's answers. */}
+      {replaceAsk && (
+        <GradeLoopPanel
+          heading={replaceAsk.kind === 'replace' ? GRADELOOP_WORDING.replaceHeading : GRADELOOP_WORDING.otherBackupHeading}
+          body={replaceAsk.kind === 'replace' ? GRADELOOP_WORDING.replaceBody : GRADELOOP_WORDING.otherBackupBody}
+          safe={{
+            label: replaceAsk.kind === 'replace' ? GRADELOOP_WORDING.replaceNo : GRADELOOP_WORDING.otherBackupNo,
+            onClick: () => setReplaceAsk(null),
+          }}
+          other={{
+            label: replaceAsk.kind === 'replace' ? GRADELOOP_WORDING.replaceYes : GRADELOOP_WORDING.otherBackupYes,
+            onClick: () => { const { go } = replaceAsk; setReplaceAsk(null); go(); },
+          }}
+        />
+      )}
+
       {/* Submission Generation Overlay */}
       {pdfProgress.active && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/75 backdrop-blur-sm">
@@ -1563,7 +1714,7 @@ const App: React.FC = () => {
               <div className="text-gray-300">→</div>
               <div className={`flex-1 flex items-center gap-1.5 px-2 py-1.5 rounded ${pdfProgress.phase === 'packaging' ? 'bg-blue-50 text-blue-700 font-semibold' : 'bg-gray-50 text-gray-400'}`}>
                 <span>{pdfProgress.phase === 'packaging' ? '⏳' : '○'}</span>
-                <span>Building ZIP</span>
+                <span>{gradeLoop ? GRADELOOP_WORDING.building : 'Building ZIP'}</span>
               </div>
             </div>
             {pdfProgress.phase === 'pdf' && pdfProgress.total > 0 && (
@@ -1689,7 +1840,7 @@ const App: React.FC = () => {
                     <h1 className="text-3xl font-serif font-bold text-gray-900 mb-4">{state.assignment.title}</h1>
                     {state.assignment.preamble && (
                         <div className="bg-blue-50 p-4 rounded-lg border border-blue-100 text-blue-900 text-sm leading-relaxed">
-                            <strong>Instructions:</strong> {state.assignment.preamble}
+                            <strong>Instructions:</strong> {gradeLoop ? <LatexContent content={state.assignment.preamble} /> : state.assignment.preamble}
                         </div>
                     )}
                  </div>
@@ -1759,15 +1910,28 @@ const App: React.FC = () => {
                  <div>
                    {state.assignment.problems.map((problem, idx) => (
                      <ProblemRenderer
-                       key={idx}
+                       key={gradeLoop ? `${loadSerial}-${idx}` : idx}
+                       genericSheet={isGeneric}
                        problem={problem}
                        problemIndex={idx}
                        submissionData={state.submissionData}
                        onSubmissionChange={handleSubmissionChange}
-                       genericSheet={isGeneric}
+                       gradeLoop={gradeLoop !== null}
+                       onAnswerUpdate={gradeLoop ? updateAnswer : undefined}
+                       onImagePending={gradeLoop ? trackPendingImage : undefined}
                      />
                    ))}
                  </div>
+
+                 {/* GradeLoop: reference material, after the last question. */}
+                 {gradeLoop?.reference && (
+                   <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 mb-8">
+                     <h2 className="text-lg font-bold text-slate-800 mb-3">{GRADELOOP_WORDING.referenceHeading}</h2>
+                     <div className="prose max-w-none text-gray-800">
+                       <LatexContent content={gradeLoop.reference} />
+                     </div>
+                   </div>
+                 )}
 
                  {!isHandwritten && (
                    <PersonalInfoConfirmation

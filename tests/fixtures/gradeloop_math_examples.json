@@ -1,0 +1,453 @@
+{
+ "katex": "0.16.47",
+ "examples": [
+  {
+   "what": "inline",
+   "answer": "The gain is $A_v = -g_m R_C$.",
+   "pieces": [
+    {
+     "kind": "text",
+     "value": "The gain is "
+    },
+    {
+     "kind": "inline",
+     "tex": "A_v = -g_m R_C",
+     "typesets": true
+    },
+    {
+     "kind": "text",
+     "value": "."
+    }
+   ]
+  },
+  {
+   "what": "display",
+   "answer": "So $$V_{out} = \\frac{R_2}{R_1 + R_2} V_{in}$$ holds.",
+   "pieces": [
+    {
+     "kind": "text",
+     "value": "So "
+    },
+    {
+     "kind": "display",
+     "tex": "V_{out} = \\frac{R_2}{R_1 + R_2} V_{in}",
+     "typesets": true
+    },
+    {
+     "kind": "text",
+     "value": " holds."
+    }
+   ]
+  },
+  {
+   "what": "display over several lines",
+   "answer": "Then\n$$\nI = \\frac{V}{R}\n$$\nas asked.",
+   "pieces": [
+    {
+     "kind": "text",
+     "value": "Then\n"
+    },
+    {
+     "kind": "display",
+     "tex": "\nI = \\frac{V}{R}\n",
+     "typesets": true
+    },
+    {
+     "kind": "text",
+     "value": "\nas asked."
+    }
+   ]
+  },
+  {
+   "what": "two inline on one line",
+   "answer": "$R_1$ and $R_2$ are in series.",
+   "pieces": [
+    {
+     "kind": "inline",
+     "tex": "R_1",
+     "typesets": true
+    },
+    {
+     "kind": "text",
+     "value": " and "
+    },
+    {
+     "kind": "inline",
+     "tex": "R_2",
+     "typesets": true
+    },
+    {
+     "kind": "text",
+     "value": " are in series."
+    }
+   ]
+  },
+  {
+   "what": "math next to math",
+   "answer": "$a$$b$",
+   "pieces": [
+    {
+     "kind": "inline",
+     "tex": "a",
+     "typesets": true
+    },
+    {
+     "kind": "inline",
+     "tex": "b",
+     "typesets": true
+    }
+   ]
+  },
+  {
+   "what": "no math",
+   "answer": "The current is 2 mA, or 0.002 A.",
+   "pieces": [
+    {
+     "kind": "text",
+     "value": "The current is 2 mA, or 0.002 A."
+    }
+   ]
+  },
+  {
+   "what": "one dollar sign",
+   "answer": "The part costs $5 in total.",
+   "pieces": [
+    {
+     "kind": "text",
+     "value": "The part costs $5 in total."
+    }
+   ]
+  },
+  {
+   "what": "two dollar amounts become math",
+   "answer": "It costs $5 or $6 each.",
+   "pieces": [
+    {
+     "kind": "text",
+     "value": "It costs "
+    },
+    {
+     "kind": "inline",
+     "tex": "5 or ",
+     "typesets": true
+    },
+    {
+     "kind": "text",
+     "value": "6 each."
+    }
+   ]
+  },
+  {
+   "what": "a backslash does not protect a dollar sign",
+   "answer": "It costs \\$5 or \\$6 each.",
+   "pieces": [
+    {
+     "kind": "text",
+     "value": "It costs \\"
+    },
+    {
+     "kind": "inline",
+     "tex": "5 or \\",
+     "typesets": false
+    },
+    {
+     "kind": "text",
+     "value": "6 each."
+    }
+   ]
+  },
+  {
+   "what": "spaces inside the dollar signs",
+   "answer": "Here $ x + 1 $ is math.",
+   "pieces": [
+    {
+     "kind": "text",
+     "value": "Here "
+    },
+    {
+     "kind": "inline",
+     "tex": " x + 1 ",
+     "typesets": true
+    },
+    {
+     "kind": "text",
+     "value": " is math."
+    }
+   ]
+  },
+  {
+   "what": "inline over a line break",
+   "answer": "Here $a +\nb$ is math.",
+   "pieces": [
+    {
+     "kind": "text",
+     "value": "Here "
+    },
+    {
+     "kind": "inline",
+     "tex": "a +\nb",
+     "typesets": true
+    },
+    {
+     "kind": "text",
+     "value": " is math."
+    }
+   ]
+  },
+  {
+   "what": "empty pair",
+   "answer": "Nothing $$ here.",
+   "pieces": [
+    {
+     "kind": "text",
+     "value": "Nothing $$ here."
+    }
+   ]
+  },
+  {
+   "what": "display not closed",
+   "answer": "Then $$x = 1 and no end.",
+   "pieces": [
+    {
+     "kind": "text",
+     "value": "Then $$x = 1 and no end."
+    }
+   ]
+  },
+  {
+   "what": "display closed by one dollar sign",
+   "answer": "$$x = 1$ and more.",
+   "pieces": [
+    {
+     "kind": "text",
+     "value": "$"
+    },
+    {
+     "kind": "inline",
+     "tex": "x = 1",
+     "typesets": true
+    },
+    {
+     "kind": "text",
+     "value": " and more."
+    }
+   ]
+  },
+  {
+   "what": "LaTeX without dollar signs",
+   "answer": "The answer is \\frac{1}{2}.",
+   "pieces": [
+    {
+     "kind": "text",
+     "value": "The answer is \\frac{1}{2}."
+    }
+   ]
+  },
+  {
+   "what": "brackets are not delimiters",
+   "answer": "\\(x^2\\) and \\[y^2\\]",
+   "pieces": [
+    {
+     "kind": "text",
+     "value": "\\(x^2\\) and \\[y^2\\]"
+    }
+   ]
+  },
+  {
+   "what": "stars and dashes stay as typed",
+   "answer": "a**2 * b**3 -- done",
+   "pieces": [
+    {
+     "kind": "text",
+     "value": "a**2 * b**3 -- done"
+    }
+   ]
+  },
+  {
+   "what": "BROKEN: missing brace",
+   "answer": "So $\\frac{1}{2$ is half.",
+   "pieces": [
+    {
+     "kind": "text",
+     "value": "So "
+    },
+    {
+     "kind": "inline",
+     "tex": "\\frac{1}{2",
+     "typesets": false
+    },
+    {
+     "kind": "text",
+     "value": " is half."
+    }
+   ]
+  },
+  {
+   "what": "BROKEN: unknown command",
+   "answer": "So $\\notacommand{x}$ is wrong.",
+   "pieces": [
+    {
+     "kind": "text",
+     "value": "So "
+    },
+    {
+     "kind": "inline",
+     "tex": "\\notacommand{x}",
+     "typesets": false
+    },
+    {
+     "kind": "text",
+     "value": " is wrong."
+    }
+   ]
+  },
+  {
+   "what": "BROKEN: display",
+   "answer": "$$\\begin{matrix} 1 & 2$$",
+   "pieces": [
+    {
+     "kind": "display",
+     "tex": "\\begin{matrix} 1 & 2",
+     "typesets": false
+    }
+   ]
+  },
+  {
+   "what": "BROKEN: one good and one bad piece",
+   "answer": "$x^2$ then $x^{2$ then $y$.",
+   "pieces": [
+    {
+     "kind": "inline",
+     "tex": "x^2",
+     "typesets": true
+    },
+    {
+     "kind": "text",
+     "value": " then "
+    },
+    {
+     "kind": "inline",
+     "tex": "x^{2",
+     "typesets": false
+    },
+    {
+     "kind": "text",
+     "value": " then "
+    },
+    {
+     "kind": "inline",
+     "tex": "y",
+     "typesets": true
+    },
+    {
+     "kind": "text",
+     "value": "."
+    }
+   ]
+  },
+  {
+   "what": "hidden: phantom",
+   "answer": "See $x\\phantom{secret}y$.",
+   "pieces": [
+    {
+     "kind": "text",
+     "value": "See "
+    },
+    {
+     "kind": "inline",
+     "tex": "x\\phantom{secret}y",
+     "typesets": true
+    },
+    {
+     "kind": "text",
+     "value": "."
+    }
+   ]
+  },
+  {
+   "what": "hidden: white",
+   "answer": "See $\\color{white}{secret}$.",
+   "pieces": [
+    {
+     "kind": "text",
+     "value": "See "
+    },
+    {
+     "kind": "inline",
+     "tex": "\\color{white}{secret}",
+     "typesets": true
+    },
+    {
+     "kind": "text",
+     "value": "."
+    }
+   ]
+  },
+  {
+   "what": "a percent sign starts a comment inside math",
+   "answer": "About $50% of V$ remains.",
+   "pieces": [
+    {
+     "kind": "text",
+     "value": "About "
+    },
+    {
+     "kind": "inline",
+     "tex": "50% of V",
+     "typesets": true
+    },
+    {
+     "kind": "text",
+     "value": " remains."
+    }
+   ]
+  },
+  {
+   "what": "an ampersand and a hash",
+   "answer": "Try $a & b$ and $#1$.",
+   "pieces": [
+    {
+     "kind": "text",
+     "value": "Try "
+    },
+    {
+     "kind": "inline",
+     "tex": "a & b",
+     "typesets": false
+    },
+    {
+     "kind": "text",
+     "value": " and "
+    },
+    {
+     "kind": "inline",
+     "tex": "#1",
+     "typesets": false
+    },
+    {
+     "kind": "text",
+     "value": "."
+    }
+   ]
+  },
+  {
+   "what": "letters outside Latin",
+   "answer": "Z = 5∠30° Ω, R1∥R2, and $\\Omega \\angle 30^\\circ$.",
+   "pieces": [
+    {
+     "kind": "text",
+     "value": "Z = 5∠30° Ω, R1∥R2, and "
+    },
+    {
+     "kind": "inline",
+     "tex": "\\Omega \\angle 30^\\circ",
+     "typesets": true
+    },
+    {
+     "kind": "text",
+     "value": "."
+    }
+   ]
+  }
+ ]
+}

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Problem, Subsection, SubmissionData, SubmissionType } from '../types';
-import SubmissionWidget from './SubmissionWidget';
+import SubmissionWidget, { type AnswerUpdate } from './SubmissionWidget';
+import { maxCharactersOf } from '../services/gradeloopPackage';
 import { LatexContent } from './KatexRenderer';
 
 interface ProblemRendererProps {
@@ -10,6 +11,12 @@ interface ProblemRendererProps {
   onSubmissionChange: (id: string, data: SubmissionData['key']) => void;
   /** The generic answer page, where the student says which part each page is. */
   genericSheet?: boolean;
+  /** A GradeLoop package: its own names are shown as they are, and its limits apply. */
+  gradeLoop?: boolean;
+  /** GradeLoop only: changes one answer from what it is at that moment. */
+  onAnswerUpdate?: AnswerUpdate;
+  /** GradeLoop only: told of every image still being prepared. */
+  onImagePending?: (work: Promise<void>) => void;
 }
 
 const AI_GRADED_STRINGS = new Set([
@@ -59,7 +66,7 @@ const calculateProblemPoints = (subsections: Subsection[]): number => {
   return subsections.reduce((sum, sub) => sum + sub.points, 0);
 };
 
-const ProblemRenderer: React.FC<ProblemRendererProps> = ({ problem, problemIndex, submissionData, onSubmissionChange, genericSheet = false }) => {
+const ProblemRenderer: React.FC<ProblemRendererProps> = ({ problem, problemIndex, submissionData, onSubmissionChange, genericSheet = false, gradeLoop = false, onAnswerUpdate, onImagePending }) => {
   const problemId = `p${problemIndex}`;
   const problemPoints = calculateProblemPoints(problem.subsections);
   const problemStatement = getStatement(problem.name, problem.description);
@@ -69,7 +76,7 @@ const ProblemRenderer: React.FC<ProblemRendererProps> = ({ problem, problemIndex
       {/* Problem Header */}
       <div className="bg-slate-50 px-6 py-4 border-b border-gray-200 flex justify-between items-center">
         <h2 className="text-lg font-bold text-slate-800">
-          Problem {problemIndex + 1}{problem.name ? `: ${problem.name}` : ''}
+          {gradeLoop ? problem.name : <>Problem {problemIndex + 1}{problem.name ? `: ${problem.name}` : ''}</>}
         </h2>
         <span className="bg-blue-100 text-blue-800 text-xs font-medium px-2.5 py-0.5 rounded-full border border-blue-200">
           {problemPoints} Points
@@ -95,7 +102,7 @@ const ProblemRenderer: React.FC<ProblemRendererProps> = ({ problem, problemIndex
               return (
                 <div key={sub.id || sIdx} className="space-y-4">
                   <div className="font-serif font-medium text-gray-900">
-                    <span className="mr-2 text-gray-500 font-sans text-sm uppercase tracking-wide">Part {String.fromCharCode(97 + sIdx)}</span>
+                    {!gradeLoop && <span className="mr-2 text-gray-500 font-sans text-sm uppercase tracking-wide">Part {String.fromCharCode(97 + sIdx)}</span>}
                     {sub.name && <span className="font-bold">{sub.name}</span>}
                     <span className="ml-2 text-gray-400 text-sm font-sans">({sub.points} pts)</span>
                   </div>
@@ -128,6 +135,11 @@ const ProblemRenderer: React.FC<ProblemRendererProps> = ({ problem, problemIndex
                         minWords={sub.minWords}
                         data={submissionData[subId] || {}}
                         onChange={onSubmissionChange}
+                        gradeLoop={gradeLoop ? {
+                          maxCharacters: maxCharactersOf(sub),
+                          update: onAnswerUpdate,
+                          pending: onImagePending,
+                        } : undefined}
                       />
                     )}
                   </div>

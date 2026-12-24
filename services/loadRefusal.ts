@@ -23,6 +23,8 @@
 import type { Assignment, StoredLayoutMap } from '../types';
 import { genericSheetProblem } from './genericSheet';
 import { GENERIC_WORDING } from './genericWording';
+import type { GradeLoopRead } from './gradeloopPackage';
+import { GRADELOOP_WORDING } from './gradeloopWording';
 
 /**
  * A printed-sheet assignment that arrived with no map. Approved 2026-09-25,
@@ -41,7 +43,7 @@ export const PRINTED_NO_MAP_REFUSAL =
 
 export interface LoadRefusal {
   /** Which check refused it. */
-  kind: 'generic-sheet' | 'no-layout-map';
+  kind: 'generic-sheet' | 'no-layout-map' | 'gradeloop';
   /** What the student is shown, word for word. */
   message: string;
   /** For the console, never the student: the generic check's own reason. */
@@ -61,3 +63,10 @@ export const assignmentLoadRefusal = (
   }
   return null;
 };
+
+/** What to show for a GradeLoop package `readGradeLoopPackage` did not accept. */
+export const gradeLoopLoadRefusal = (read: Extract<GradeLoopRead, { ok: false }>): LoadRefusal => ({
+  kind: 'gradeloop',
+  message: read.why === 'unknown' ? GRADELOOP_WORDING.unknownPackage : GRADELOOP_WORDING.damagedPackage,
+  detail: read.detail,
+});

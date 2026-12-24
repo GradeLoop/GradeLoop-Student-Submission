@@ -1,10 +1,44 @@
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { convertHeicIfNeeded, isHeic } from '../imageIngest';
 import { SUBMISSION_TYPES, AI_GRADED_TYPES, AI_GRADED_WORD_RANGES } from '../constants';
 import { SubmissionData } from '../types';
 import { Image as ImageIcon, Trash2, X, Lightbulb, HelpCircle } from 'lucide-react';
 import { LatexContent } from './KatexRenderer';
 import { PDF_WORDING } from '../services/pdfIntake';
+import { prepareAnswerImage } from '../services/answerImage';
+import { countCharacters, countWords } from '../services/gradeloopPackage';
+import { GRADELOOP_WORDING } from '../services/gradeloopWording';
+
+type Answer = SubmissionData['key'];
+/**
+ * Changes one answer from what it is when the change is applied. An image can
+ * take seconds to prepare, and the student may type meanwhile, so it must be
+ * added to the answer as it is by then and not as it was when picked.
+ */
+export type AnswerUpdate = (id: string, change: (now: Answer) => Answer) => void;
+
+/** From this share of the limit on, the count is shown. */
+const NEAR_LIMIT = 0.9;
+
+/** GradeLoop: words written where words are asked for, and the length near its limit. */
+const AnswerLength: React.FC<{ answer: string; minWords?: number; maxCharacters: number }> = ({ answer, minWords, maxCharacters }) => {
+  const characters = countCharacters(answer);
+  const over = characters > maxCharacters;
+  return (
+    <>
+      {minWords !== undefined && (
+        <p className="text-xs text-gray-500">{GRADELOOP_WORDING.words(countWords(answer), minWords)}</p>
+      )}
+      {over ? (
+        <p className="text-sm text-red-800 bg-red-50 border border-red-200 rounded-md px-3 py-2" role="alert">
+          {GRADELOOP_WORDING.overLimit(characters, maxCharacters)}
+        </p>
+      ) : characters >= maxCharacters * NEAR_LIMIT && (
+        <p className="text-xs text-amber-800">{GRADELOOP_WORDING.nearLimit(characters, maxCharacters)}</p>
+      )}
+    </>
+  );
+};
 
 /** An image this path can use: what the browser calls an image, or HEIC by name. */
 const isImageFile = (f: File): boolean => f.type.startsWith('image/') || isHeic(f);
@@ -16,16 +50,72 @@ interface SubmissionWidgetProps {
   minWords?: number; // unused in UI — word range derived from type; kept for compat
   data: SubmissionData['key'];
   onChange: (id: string, data: SubmissionData['key']) => void;
+  /** Set for a GradeLoop package only. Absent, this widget is what it was. */
+  gradeLoop?: {
+    maxCharacters: number;
+    update?: AnswerUpdate;
+    pending?: (work: Promise<void>) => void;
+  };
 }
 
-const SubmissionWidget: React.FC<SubmissionWidgetProps> = ({ type, id, maxImages = 1, data, onChange }) => {
+const SubmissionWidget: React.FC<SubmissionWidgetProps> = ({ type, id, maxImages = 1, minWords, data, onChange, gradeLoop }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [dragActive, setDragActive] = useState(false);
   const [converting, setConverting] = useState(false);
   /** Shown in the page, not in an alert: a suppressed alert would refuse in silence. */
   const [refusal, setRefusal] = useState<string | null>(null);
+  /** GradeLoop: images are being prepared. */
+  const [preparing, setPreparing] = useState(false);
+  /** GradeLoop: one batch of files at a time, in the order they were picked. */
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const waiting = useRef(0);
+  const held = useRef(0);
+  useEffect(() => { held.current = data?.imageAnswers?.length ?? 0; }, [data?.imageAnswers]);
+
+  /**
+   * GradeLoop: each file is shrunk to the JPEG that will be handed in as it is
+   * added (`services/answerImage.ts`). One that cannot be read is refused here,
+   * in the page and by name, and the others are kept.
+   */
+  const addAnswerImages = (files: File[], update: AnswerUpdate): void => {
+    setRefusal(null);
+    waiting.current += 1;
+    setPreparing(true);
+    if (files.some(isHeic)) setConverting(true);
+    const work = queue.current.then(async () => {
+      if (held.current + files.length > maxImages) {
+        setRefusal(`Maximum ${maxImages} images allowed for this problem.`);
+        return;
+      }
+      const ready: string[] = [];
+      const unreadable: string[] = [];
+      for (const file of files) {
+        try {
+          ready.push(await prepareAnswerImage(file));
+        } catch (err) {
+          console.error('Image not added', err);
+          unreadable.push(GRADELOOP_WORDING.unreadableImage(file.name));
+        }
+      }
+      if (ready.length > 0) {
+        held.current += ready.length;
+        update(id, now => ({ ...now, imageAnswers: [...(now?.imageAnswers ?? []), ...ready] }));
+      }
+      if (unreadable.length > 0) setRefusal(unreadable.join('\n'));
+    }).finally(() => {
+      waiting.current -= 1;
+      if (waiting.current === 0) { setPreparing(false); setConverting(false); }
+    });
+    queue.current = work;
+    gradeLoop?.pending?.(work);
+  };
 
   const handleTextChange = (e: React.ChangeEvent<HTMLTextAreaElement>, field: 'textAnswer' | 'aiAnswer') => {
+    if (gradeLoop?.update) {
+      const typed = e.target.value;
+      gradeLoop.update(id, now => ({ ...now, [field]: typed }));
+      return;
+    }
     onChange(id, { ...data, [field]: e.target.value });
   };
 
@@ -44,6 +134,10 @@ const SubmissionWidget: React.FC<SubmissionWidgetProps> = ({ type, id, maxImages
     const notImage = files.find(f => !isImageFile(f));
     if (notImage) {
       setRefusal(PDF_WORDING.electronicNotImage(notImage.name || 'That file'));
+      return;
+    }
+    if (gradeLoop?.update) {
+      addAnswerImages(files, gradeLoop.update);
       return;
     }
     setRefusal(null);
@@ -85,6 +179,10 @@ const SubmissionWidget: React.FC<SubmissionWidgetProps> = ({ type, id, maxImages
   };
 
   const removeImage = (index: number) => {
+    if (gradeLoop?.update) {
+      gradeLoop.update(id, now => ({ ...now, imageAnswers: (now?.imageAnswers ?? []).filter((_, i) => i !== index) }));
+      return;
+    }
     const currentImages = data?.imageAnswers || [];
     const newImages = currentImages.filter((_, i) => i !== index);
     onChange(id, { ...data, imageAnswers: newImages });
@@ -131,6 +229,7 @@ const SubmissionWidget: React.FC<SubmissionWidgetProps> = ({ type, id, maxImages
           className="w-full p-3 border border-gray-300 bg-white text-gray-900 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 min-h-[150px] font-mono text-sm placeholder-gray-500"
           placeholder="Type your answer here... Use $...$ for inline math and $$...$$ for display math."
         />
+        {gradeLoop && <AnswerLength answer={textVal} minWords={minWords} maxCharacters={gradeLoop.maxCharacters} />}
         {textVal && (textVal.includes('$') || textVal.includes('\\')) && (
           <div className="mt-2 p-3 bg-gray-50 border border-gray-200 rounded-md">
             <p className="text-xs text-gray-500 mb-1 font-bold uppercase">Preview:</p>
@@ -160,7 +259,8 @@ const SubmissionWidget: React.FC<SubmissionWidgetProps> = ({ type, id, maxImages
         <div
           className={`border-2 border-dashed rounded-lg p-6 text-center transition-colors ${
             dragActive ? 'border-blue-500 bg-blue-50' : 'border-gray-300 hover:border-gray-400'
-          }`}
+          }${preparing ? ' opacity-50' : ''}`}
+          aria-busy={preparing || undefined}
           onDragEnter={handleDrag}
           onDragLeave={handleDrag}
           onDragOver={handleDrag}
@@ -186,12 +286,12 @@ const SubmissionWidget: React.FC<SubmissionWidgetProps> = ({ type, id, maxImages
               <span className="mx-1">or drag and drop</span>
             </div>
             <p className="text-xs text-gray-500">
-              {converting ? 'Converting HEIC image...' : 'PNG, JPG, HEIC up to 3 MB'}
+              {converting ? 'Converting HEIC image...' : gradeLoop ? GRADELOOP_WORDING.imageKinds : 'PNG, JPG, HEIC up to 3 MB'}
             </p>
           </div>
         </div>
         {refusal && (
-          <p className="text-sm text-red-800 bg-red-50 border border-red-200 rounded-md px-3 py-2" role="alert">
+          <p className={`text-sm text-red-800 bg-red-50 border border-red-200 rounded-md px-3 py-2${gradeLoop ? ' whitespace-pre-line' : ''}`} role="alert">
             {refusal}
           </p>
         )}
@@ -250,6 +350,7 @@ const SubmissionWidget: React.FC<SubmissionWidgetProps> = ({ type, id, maxImages
             className="w-full p-3 border border-gray-300 bg-white text-gray-900 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 min-h-[120px] font-mono text-sm placeholder-gray-500"
             placeholder="Type your answer here... Use $...$ for inline math and $$...$$ for display math."
           />
+          {gradeLoop && <AnswerLength answer={textVal} minWords={minWords} maxCharacters={gradeLoop.maxCharacters} />}
           {textVal && (textVal.includes('$') || textVal.includes('\\')) && (
             <div className="mt-2 p-3 bg-gray-50 border border-gray-200 rounded-md">
               <p className="text-xs text-gray-500 mb-1 font-bold uppercase">Preview:</p>
@@ -268,7 +369,8 @@ const SubmissionWidget: React.FC<SubmissionWidgetProps> = ({ type, id, maxImages
           <div
             className={`border-2 border-dashed rounded-lg p-6 text-center transition-colors ${
               dragActive ? 'border-blue-500 bg-blue-50' : 'border-gray-300 hover:border-gray-400'
-            }`}
+            }${preparing ? ' opacity-50' : ''}`}
+            aria-busy={preparing || undefined}
             onDragEnter={handleDrag}
             onDragLeave={handleDrag}
             onDragOver={handleDrag}
@@ -294,12 +396,12 @@ const SubmissionWidget: React.FC<SubmissionWidgetProps> = ({ type, id, maxImages
                 <span className="mx-1">or drag and drop</span>
               </div>
               <p className="text-xs text-gray-500">
-                {converting ? 'Converting HEIC image...' : 'PNG, JPG, HEIC up to 3 MB'}
+                {converting ? 'Converting HEIC image...' : gradeLoop ? GRADELOOP_WORDING.imageKinds : 'PNG, JPG, HEIC up to 3 MB'}
               </p>
             </div>
           </div>
           {refusal && (
-            <p className="text-sm text-red-800 bg-red-50 border border-red-200 rounded-md px-3 py-2" role="alert">
+            <p className={`text-sm text-red-800 bg-red-50 border border-red-200 rounded-md px-3 py-2${gradeLoop ? ' whitespace-pre-line' : ''}`} role="alert">
               {refusal}
             </p>
           )}

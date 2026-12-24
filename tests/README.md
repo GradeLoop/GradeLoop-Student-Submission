@@ -41,6 +41,17 @@ the envelope were rewritten to prove the opposite claims rather than deleted.
   `pdf-intake-browser.mjs` (`npm run check:pdf-intake`, needs Chrome and
   `vite preview` of a build) drives the same files through the built app.
 
+- `gradeloop-tests.mjs` — an assignment published by GradeLoop. The package is
+  read whole or refused by kind; the submission is format 1.0, held to its closed
+  key lists and to `fixtures/gradeloop_submission_golden.bsz`; typed answers have
+  a limit and are never shortened; image answers are redrawn on white at 1,920
+  pixels; answers are not replaced without asking. It prints, without failing, how
+  many lines still wait for their approved words. An Assignment Maker file is
+  checked to be touched by none of it. `gradeloop-browser.mjs`
+  (`npm run check:gradeloop`, needs Chrome and `vite preview` of a build) does the
+  same as a student would, and `--faults-only` runs the four checks that an app
+  older than this one fails.
+
 - `handwriting-expectation-tests.mjs` — the assignment carries a handwriting
   expectation, or it carries nothing (`WORKORDER_SS_SUBMISSION_RULE_PER_ASSIGNMENT_2026-10-10`,
   revised). The wording is held to the work order's appendix by an independent
