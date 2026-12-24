@@ -262,14 +262,37 @@ for (const [where, html] of [['on screen', ui.problem(assignment, 0, {})], ['in 
 await check('the word count shows only where words are asked for, and counts', () => {
   const t = textOf(ui.problem(assignment, 0, { p0_s1: { textAnswer: 'one two three' } }));
   assert(t.includes(W.words(3, 50)), t.slice(0, 600));
-  assert(!textOf(ui.problem(assignment, 2, {})).includes('[WORDS 1'), 'shown where none are asked for');
+  assert(!textOf(ui.problem(assignment, 2, {})).includes('Asked for'), 'shown where none are asked for');
 });
 await check('the limit shows near it and over it, not before', () => {
   const at = (n) => textOf(ui.problem(assignment, 2, { p2_s0: { textAnswer: 'x'.repeat(n) } }));
-  assert(!at(100).includes('[WORDS 2'), 'shown at 100 of 200');
+  assert(!/characters/.test(at(100)), 'shown at 100 of 200');
   assert(at(190).includes(W.nearLimit(190, 200)) && at(200).includes(W.nearLimit(200, 200)), 'not shown near it');
   assert(at(201).includes(W.overLimit(201, 200)), 'not shown over it');
 });
+await check('the words are the ones given, letter for letter', () => same({
+  1: W.words(12, 50), '2 near': W.nearLimit(190, 200), '2 over': W.overLimit(203, 200),
+  '3 heading': W.tooLongHeading, '3 body': W.tooLongBody, '3 button': W.tooLongClose, 4: W.unknownPackage,
+  6: W.referenceHeading, '7a': W.unreadableImage('plot.png'), '7b heading': W.replaceHeading, '7b body': W.replaceBody,
+  '7b replace': W.replaceYes, '7b keep': W.replaceNo, '7c heading': W.otherBackupHeading, '7c body': W.otherBackupBody,
+  '7c load': W.otherBackupYes, '7c keep': W.otherBackupNo, '8 contents': W.downloadContents, 9: W.building,
+  15: W.imageKinds, 18: W.imagesMissing(3),
+}, {
+  1: 'Asked for: at least 50 words. You have 12.', '2 near': '190 of 200 characters',
+  '2 over': 'Too long by 3 characters. Shorten this answer to download.',
+  '3 heading': 'An answer is too long', '3 body': 'Shorten these answers, then download again:', '3 button': 'Back to my answers',
+  4: 'This assignment file is newer than this version of the app. Reload the page to get the latest app, then open the file again.',
+  6: 'Reference material', '7a': 'plot.png cannot be opened. Try a JPEG or PNG, or take the photo again.',
+  '7b heading': 'Replace your answers?',
+  '7b body': 'Opening this file replaces the answers you have typed and the images you have added.',
+  '7b replace': 'Replace my answers', '7b keep': 'Keep my answers',
+  '7c heading': 'This backup is for a different assignment',
+  '7c body': 'The backup was made for another assignment, or for an earlier version of this one. Opening the backup replaces the answers on screen.',
+  '7c load': 'Open the backup anyway', '7c keep': 'Keep my answers',
+  '8 contents': 'Your file holds your typed answers and your images, ready to hand in.', 9: 'Making your file...',
+  15: 'PNG, JPG or HEIC. Large photos are made smaller for you.',
+  18: '3 of your images are no longer in this browser. Your typed answers are kept. Add those images again before you download.',
+}, 'words'));
 await check('the image box no longer states the old size limit', () => {
   const t = textOf(ui.problem(assignment, 1, {}));
   assert(!/3 MB/.test(t) && t.includes(W.imageKinds), t);
@@ -437,7 +460,7 @@ await check('no length limit applies to it', () =>
 await check('it renders as before: "Problem 1: One", "Part a", the size line', () => {
   const t = textOf(ui.problem(fall, 0, {}));
   assert(/Problem 1: One/.test(t) && /Part a/.test(t) && /up to 3 MB/.test(t), t.slice(0, 300));
-  assert(!t.includes('[WORDS'), 'a GradeLoop line');
+  assert(!t.includes(W.imageKinds) && !/Asked for|characters|\[WORDS/.test(t), 'a GradeLoop line');
 });
 
 rmSync(outDir, { recursive: true, force: true });

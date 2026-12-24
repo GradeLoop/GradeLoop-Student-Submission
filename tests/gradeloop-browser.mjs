@@ -250,6 +250,11 @@ try {
 
   if (!FAULTS_ONLY) {
     // =====================================================
+    console.log('  the words');
+    const waiting = await b.evaluate(`Promise.all([...document.querySelectorAll('script[src]')].map(s => fetch(s.src).then(r => r.text())))
+      .then(all => ({ scripts: all.length, placeholders: all.join('').split('[WORDS').length - 1 }))`);
+    check('RELEASE: no placeholder is left in the built app', waiting.scripts > 0 && waiting.placeholders === 0, JSON.stringify(waiting));
+    // =====================================================
     console.log('  the largest assignment allowed');
     await b.open();
     await b.evaluate(`localStorage.clear()`);
@@ -287,7 +292,7 @@ try {
     await b.evaluate(`new Promise(r => { const o = indexedDB.open('gradebridge_pages'); o.onsuccess = () => { const t = o.result.transaction('pages', 'readwrite'); t.objectStore('pages').clear(); t.oncomplete = () => { o.result.close(); r(true); }; }; })`);
     await b.open();
     check('photographs the browser has lost are reported, and the typed answer is kept',
-      await b.until(`/WORDS 18: 11/.test(document.getElementById('load-refusal')?.innerText ?? '')`, 8000) && await typed(b, 0) === 'typed first');
+      await b.until(`/^11 of your images are no longer in this browser/.test((document.getElementById('load-refusal')?.innerText ?? '').trim())`, 8000) && await typed(b, 0) === 'typed first');
     // A browser without the larger store: small work is still saved, as before.
     const { identifier } = await b.send('Page.addScriptToEvaluateOnNewDocument', { source: "Object.defineProperty(window, 'indexedDB', { value: undefined });" });
     await loadFresh(b);
