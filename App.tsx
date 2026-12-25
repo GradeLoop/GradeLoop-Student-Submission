@@ -1859,7 +1859,7 @@ const App: React.FC = () => {
                   <ol className="space-y-3 text-sm text-blue-900">
                     <li className={`flex items-start gap-3 p-2 rounded ${state.assignment ? 'bg-green-50' : 'bg-blue-100'}`}>
                       <span className={`w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center flex-shrink-0 ${state.assignment ? 'bg-green-500 text-white' : 'bg-blue-600 text-white animate-pulse'}`}>1</span>
-                      <span><strong>Load assignment</strong> - Upload the assignment file your instructor provided — the zip you printed your pages from (or try the demo)</span>
+                      <span><strong>Load assignment</strong> - Open the assignment file your instructor gave you (or try the demo).</span>
                     </li>
                     <li className="flex items-start gap-3 p-2 rounded bg-gray-50">
                       <span className="w-6 h-6 rounded-full bg-gray-400 text-white text-xs font-bold flex items-center justify-center flex-shrink-0">2</span>
@@ -1867,7 +1867,7 @@ const App: React.FC = () => {
                     </li>
                     <li className="flex items-start gap-3 p-2 rounded bg-gray-50">
                       <span className="w-6 h-6 rounded-full bg-gray-400 text-white text-xs font-bold flex items-center justify-center flex-shrink-0">3</span>
-                      <span><strong>Download &amp; Submit</strong> - Click <em>Download submission</em> to get a single ZIP file, then submit that ZIP as your instructor has told you to</span>
+                      <span><strong>Download &amp; Submit</strong> - Press <em>Download submission</em> to get one file, then hand in that file as your instructor asked.</span>
                     </li>
                   </ol>
                   <div className="mt-4 p-2 bg-amber-50 border border-amber-200 rounded text-xs text-amber-800">

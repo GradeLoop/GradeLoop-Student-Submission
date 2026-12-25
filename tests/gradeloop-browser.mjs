@@ -171,16 +171,16 @@ const loadFresh = async (b) => {
   await b.waitFor(`document.querySelectorAll('textarea').length === 5`, 'the assignment');
 };
 const tick = (b) => b.evaluate(`(() => { const c = document.querySelector('input[type=checkbox]'); if (!c.checked) c.click(); })()`);
-const newFile = async (seen, ms) => {
+const newFile = async (seen, ms, course = 'TEST6') => {
   const t0 = Date.now();
   while (Date.now() - t0 < ms) {
-    const f = readdirSync(downloads).find(n => !seen.has(n) && /^TEST6_.*\.(json|zip|bsz)$/.test(n));
+    const f = readdirSync(downloads).find(n => !seen.has(n) && n.startsWith(`${course}_`) && /\.(json|zip|bsz)$/.test(n));
     if (f) return f;
     await sleep(200);
   }
   return null;
 };
-const download = async (b, ms = 45000) => {
+const download = async (b, ms = 45000, course = 'TEST6') => {
   // Driven this way Chrome overwrites a file of the same name, and names repeat
   // within a minute, so earlier submissions are cleared out of the test's folder.
   for (const n of readdirSync(downloads)) if (/\.(zip|bsz)$/.test(n)) rmSync(join(downloads, n));
@@ -188,7 +188,7 @@ const download = async (b, ms = 45000) => {
   await tick(b);
   await sleep(200);
   await click(b, /^\s*Download submission\s*$/);
-  return newFile(seen, ms);
+  return newFile(seen, ms, course);
 };
 const openArchive = (name) => JSZip.loadAsync(readFileSync(join(downloads, name)));
 /** The colour in a corner of a JPEG entry, where the plot has nothing drawn. */
@@ -390,6 +390,31 @@ try {
     }
     await sleep(500);
     await b.shot('after_download');
+
+    // =====================================================
+    console.log('  the start screen and the demo');
+    await b.open();
+    await b.evaluate(`localStorage.clear()`);
+    await b.open();
+    const start = (await b.evaluate(`document.getElementById('main-scroll').innerText`)).replace(/\s+/g, ' ');
+    check('the start screen has the two lines given, and names no zip', start.includes('Open the assignment file your instructor gave you (or try the demo).')
+      && start.includes('Press Download submission to get one file, then hand in that file as your instructor asked.') && !/\bzip\b/i.test(start), start);
+    await b.shot('start_screen');
+    await click(b, /Try Demo Assignment/);
+    check('the demo opens, titled "(demo)"', await b.until(`document.body.innerText.includes('Homework 1 (demo)') && document.querySelectorAll('textarea').length === 2`, 5000));
+    await type(b, 0, 'Invented: $V = IR$');
+    await type(b, 1, 'Invented.');
+    await images(b, 0, [PHOTOS[0]]);
+    await b.until(shown(1), 30000);
+    await b.shot('demo');
+    const demoFile = await download(b, 45000, 'DEMO');
+    check('the demo\'s download is a .bsz', /\.bsz$/.test(demoFile ?? ''), String(demoFile));
+    if (demoFile) {
+      const z = await openArchive(demoFile);
+      const p = JSON.parse(await z.file(demoFile.replace(/\.bsz$/, '.json')).async('string'));
+      check('in format 1.0, with its answers and its photograph', p.format === 'gradeloop-submission-1.0'
+        && p.submission_data.q00.answer === 'Invented: $V = IR$' && !!z.file('q01_image_1.jpg'), JSON.stringify(p).slice(0, 300));
+    }
 
     // =====================================================
     console.log('  at phone width');

@@ -42,7 +42,7 @@ This app handles lab reports, mini-projects, and homework:
 
 ### Try It Now
 1. Go to the [Live Demo](https://bridgesuite.github.io/GradeBridge-Student-Submission/)
-2. Click **"Try Demo Assignment"** in the sidebar
+2. Click **"Try Demo Assignment"** in the sidebar: an invented GradeLoop assignment, whose download is one `.bsz` file
 3. Click **"LaTeX Math Help"** for math notation reference
 
 ### Complete an assignment — typed

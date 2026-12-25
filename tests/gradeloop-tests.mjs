@@ -55,6 +55,7 @@ const refusal = await loadModule('services/loadRefusal.ts', 'gl_refusal.mjs');
 const self = await loadModule('services/selfCheck.ts', 'gl_self.mjs');
 const math = await loadModule('services/mathDelimiters.ts', 'gl_math.mjs');
 const words = await loadModule('services/gradeloopWording.ts', 'gl_words.mjs');
+const demo = await loadModule('demoAssignment.ts', 'gl_demo.mjs');
 
 console.log('\nGradeLoop: the student package in, submission format 1.0 out\n');
 
@@ -307,6 +308,21 @@ const app = readFileSync(join(REPO, 'App.tsx'), 'utf8');
 await check('the instructions and the reference are drawn with their math', () => {
   assert(/<LatexContent content=\{state\.assignment\.preamble\} \/>/.test(app), 'preamble');
   assert(/<LatexContent content=\{gradeLoop\.reference\} \/>/.test(app), 'reference');
+});
+
+await check('the start screen has the words given, and none about a zip', () => {
+  const start = app.slice(app.indexOf('How to Submit Your Assignment'), app.indexOf('Try Demo Assignment'));
+  const t = textOf(start);
+  assert(t.includes('Open the assignment file your instructor gave you (or try the demo).'), 'line 1');
+  assert(t.includes('Press Download submission to get one file, then hand in that file as your instructor asked.'), 'line 2');
+  assert(!/\bzip\b/i.test(t), 'a zip is still named');
+});
+await check('the demo is a package the reader accepts as it is, titled "(demo)"', () => {
+  const read = gl.readGradeLoopPackage(JSON.parse(JSON.stringify(demo.DEMO_ASSIGNMENT)));
+  assert(read.ok, read.detail);
+  same(read.assignment, demo.DEMO_ASSIGNMENT, 'demo');
+  assert(/\(demo\)$/.test(demo.DEMO_ASSIGNMENT.title), demo.DEMO_ASSIGNMENT.title);
+  assert(demo.DEMO_ASSIGNMENT.assignment_fingerprint !== packageFile().assignment_fingerprint, 'fingerprint');
 });
 
 // =====================================================
