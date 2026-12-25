@@ -16,6 +16,8 @@
 //   C  One of the picked files cannot be read. No file may be made as if
 //      nothing were missing.
 //   D  Save Backup in the situation of A.
+//   E  Counting the photographs in the finished file fails. No file is saved,
+//      the page says to try again, and trying again gives the file.
 //
 // The rule in every case: a file on disk holds every photograph on the page.
 // Not in `npm test`: it needs Chrome and a server. CHROME_PATH overrides.
@@ -203,6 +205,23 @@ try {
     const file = await saved(/_backup\.json$/, 8000);
     const n = file ? Object.values(JSON.parse(file.toString()).submission_data).reduce((k, a) => k + (a.imageAnswers?.length ?? 0), 0) : -1;
     return { ok: n === 2, said: n < 0 ? 'no backup' : `the backup has ${n}` };
+  }));
+  report('E  no file when its photographs cannot be counted, and one on trying again', await many(Math.ceil(RUNS / 2), async () => {
+    await pickPhotos(PHOTOS);
+    await until(`document.querySelectorAll('img[alt^="Uploaded"]').length === 2`);
+    await sleep(200); await tick(); await sleep(100);
+    // Reading the finished file's own data fails, and nothing else does.
+    await evaluate(`(() => { const real = JSON.parse; window.__real = real; JSON.parse = function (t, ...a) {
+      if (String(t).includes('images_submitted')) throw new Error('made to fail'); return real.call(JSON, t, ...a); }; })()`);
+    await press('Download submission');
+    const file = await saved(/\.bsz$/, 12000);
+    const asked = await evaluate(`!!document.querySelector('[data-package-incomplete]')`);
+    await evaluate('JSON.parse = window.__real');
+    if (file || !asked) return { ok: false, said: file ? 'a file was saved uncounted' : 'the page did not say to try again' };
+    await press('Try again');
+    const again = await saved(/\.bsz$/, 12000);
+    const f = again && await inFile(again);
+    return { ok: !!f && f.counted === 2 && f.there === 2, said: 'no complete file on trying again' };
   }));
 } catch (err) {
   failed += 1;

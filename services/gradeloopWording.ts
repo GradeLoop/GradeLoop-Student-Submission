@@ -44,6 +44,10 @@ export const GRADELOOP_WORDING = {
   building: 'Making your file...',
   /** 15. Under the image box, where the older line states a size limit that is gone. */
   imageKinds: 'PNG, JPG or HEIC. Large photos are made smaller for you.',
+  /** 24. Above the first question, in an app's built-in browser, where an answer asks for an image. */
+  inAppHeading: 'You are in an app\'s built-in browser.',
+  inAppWhy: 'It has less memory than your phone\'s own browser, and a photograph can fail to load without saying so. Open this page in Chrome or Safari instead: tap the menu in the corner and choose "Open in browser".',
+  inAppCarryOn: 'You can carry on here if you would rather: nothing is blocked. Check that every photo you add appears in your answer.',
   /** 18. After a reload, when the browser no longer has some of the images. */
   imagesMissing: (images: number): string =>
     images === 1

@@ -401,6 +401,22 @@ try {
     await b.shot('after_download');
 
     // =====================================================
+    console.log('  an app\'s built-in browser');
+    const NOTICE = `[...document.querySelectorAll('#main-scroll [role=status]')].find(e => /built-in browser/.test(e.innerText))`;
+    await loadFresh(b);
+    check('in Chrome itself there is no warning', !await b.evaluate(`!!${NOTICE}`));
+    await b.send('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (Linux; Android 14; K; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.0.0 Mobile Safari/537.36 Instagram 300.0.0.0' });
+    await loadFresh(b);
+    check('in Instagram the warning stands above the first question, once, with the words given', await b.evaluate(`(() => { const n = ${NOTICE}; const first = document.querySelector('#main-scroll textarea');
+      return !!n && /Check that every photo you add appears in your answer\\./.test(n.innerText) && !!(n.compareDocumentPosition(first) & 4)
+        && (document.getElementById('main-scroll').innerText.match(/built-in browser/g) || []).length === 1; })()`));
+    await b.shot('built_in_browser');
+    await b.evaluate(`${NOTICE}?.querySelector('[aria-label=Dismiss]').click()`);
+    await sleep(300);
+    check('it goes when dismissed, and the answers are still there', !await b.evaluate(`!!${NOTICE}`) && await b.evaluate(`document.querySelectorAll('textarea').length === 5`));
+    await b.send('Emulation.setUserAgentOverride', { userAgent: '' });
+
+    // =====================================================
     console.log('  the start screen and the demo');
     await b.open();
     await b.evaluate(`localStorage.clear()`);

@@ -222,6 +222,10 @@ export const answersTooLong = (a: Assignment, data: SubmissionData): TooLongAnsw
   }));
 };
 
+/** Whether any answer on this assignment can hold an image. */
+export const asksForImages = (a: GradeLoopAssignment): boolean =>
+  a.problems.some(p => p.subsections.some(sub => sub.submissionType === 'Image' || sub.submissionType === 'Text and Image'));
+
 /** How many images each unit's answer holds, by unit id. What a submission must carry. */
 export const imagesExpected = (a: GradeLoopAssignment, data: SubmissionData): Record<string, number> =>
   Object.fromEntries(a.problems.flatMap((p, pi) => p.subsections.map((sub, si) =>

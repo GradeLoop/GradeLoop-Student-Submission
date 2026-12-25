@@ -183,6 +183,11 @@ await check('photographs are counted in the file itself: one missing, one extra 
   zip.remove('q02_image_2.jpg');
   same(await self.unitsShortOfImages(await bytes(), want), ['q02'], 'one taken out of the file, still stated');
 });
+await check('an assignment asks for images when one answer can hold one, and not otherwise', () => {
+  same(gl.asksForImages(assignment), true, 'the test package');
+  const typedOnly = { ...assignment, problems: assignment.problems.map(p => ({ ...p, subsections: p.subsections.filter(u => u.submissionType === 'Text') })) };
+  same(gl.asksForImages(typedOnly), false, 'typed answers only');
+});
 await check('Download waits for the photographs themselves, not for a length of time', () => {
   const src = readFileSync(join(REPO, 'App.tsx'), 'utf8');
   const body = src.slice(src.indexOf('const runSubmissionDownload'), src.indexOf('const latestDownload'));

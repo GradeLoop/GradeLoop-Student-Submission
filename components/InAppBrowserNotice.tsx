@@ -3,6 +3,7 @@ import { AlertTriangle, X } from 'lucide-react';
 import {
   currentUserAgent, detectInAppBrowser, dismissInAppNotice, inAppNoticeDismissed,
 } from '../services/inAppBrowser';
+import { GRADELOOP_WORDING } from '../services/gradeloopWording';
 
 /**
  * "You are in an app's built-in browser, and a photograph can fail silently."
@@ -19,9 +20,11 @@ import {
  *
  * WHERE IT APPEARS: the top of the page-photograph step, not the landing screen.
  * It should arrive when it becomes relevant and it must not be the first thing a
- * student sees.
+ * student sees. On a GradeLoop assignment there is no such step, so it stands
+ * above the first question, and only where an answer asks for an image; its
+ * words speak of photos in an answer rather than of pages.
  */
-const InAppBrowserNotice: React.FC = () => {
+const InAppBrowserNotice: React.FC<{ gradeLoop?: boolean }> = ({ gradeLoop = false }) => {
   // Read once, at first render. The user agent cannot change under a live tab,
   // and re-deciding on every render would be a detector nobody can reason about.
   const [detected] = useState(() => detectInAppBrowser(currentUserAgent()).inApp);
@@ -36,12 +39,19 @@ const InAppBrowserNotice: React.FC = () => {
 
   return (
     <div
-      className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3"
+      className={`rounded-lg border border-amber-300 bg-amber-50 px-4 py-3${gradeLoop ? ' mb-6' : ''}`}
       role="status"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-2 text-sm text-amber-900">
           <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" />
+          {gradeLoop ? (
+          <div className="space-y-1">
+            <p className="font-semibold">{GRADELOOP_WORDING.inAppHeading}</p>
+            <p>{GRADELOOP_WORDING.inAppWhy}</p>
+            <p className="text-amber-800">{GRADELOOP_WORDING.inAppCarryOn}</p>
+          </div>
+          ) : (
           <div className="space-y-1">
             <p className="font-semibold">You are in an app&rsquo;s built-in browser.</p>
             <p>
@@ -54,6 +64,7 @@ const InAppBrowserNotice: React.FC = () => {
               page you photograph actually appears below.
             </p>
           </div>
+          )}
         </div>
         <button
           type="button"

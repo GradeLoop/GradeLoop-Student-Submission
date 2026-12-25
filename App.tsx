@@ -42,7 +42,7 @@ import {
 import { GENERIC_WORDING } from './services/genericWording';
 import { assignmentLoadRefusal, gradeLoopLoadRefusal, type LoadRefusal } from './services/loadRefusal';
 import {
-  answersTooLong, asksBeforeReplacing, backupMatch, declaresFormat, fingerprintOf, imagesExpected, isGradeLoop, readGradeLoopPackage,
+  answersTooLong, asksBeforeReplacing, asksForImages, backupMatch, declaresFormat, fingerprintOf, imagesExpected, isGradeLoop, readGradeLoopPackage,
   type TooLongAnswer,
 } from './services/gradeloopPackage';
 import { GRADELOOP_WORDING } from './services/gradeloopWording';
@@ -60,6 +60,7 @@ import {
 import PackageIncomplete from './components/PackageIncomplete';
 import SelfCheckPanel from './components/SelfCheckPanel';
 import StaleVersion from './components/StaleVersion';
+import InAppBrowserNotice from './components/InAppBrowserNotice';
 import { FRESHNESS_WORDING, checkFreshness } from './services/freshness';
 import { APP_VERSION } from './services/appVersion';
 import { checkBuiltSuitcase, unitsShortOfImages, type SelfCheckResult } from './services/selfCheck';
@@ -1555,8 +1556,12 @@ const App: React.FC = () => {
 
       if (gradeLoop) {
         // Every photograph counted in the archive itself. One that is missing
-        // means no file, and the page says to try again.
-        const short = await unitsShortOfImages(zipBlob, imagesExpected(gradeLoop, state.submissionData)).catch(() => []);
+        // means no file, and the page says to try again. So does a count that
+        // could not be made: a file nobody could count is not called complete.
+        // GUARD DIRECTION: constructive, may fail CLOSED: the panel is in the
+        // page and offers to try again, and the work is saved.
+        const short = await unitsShortOfImages(zipBlob, imagesExpected(gradeLoop, state.submissionData))
+          .catch((err: unknown) => { throw packageIncompleteError(`the images in it could not be counted (${String(err)}).`); });
         if (short.length > 0) throw packageIncompleteError(`images are missing from ${short.join(', ')}.`);
 
         // The last look, with nothing awaited between it and the file: if the
@@ -2003,6 +2008,8 @@ const App: React.FC = () => {
                      onChange={handlePersonalInfoChange}
                    />
                  )}
+
+                 {gradeLoop && asksForImages(gradeLoop) && <InAppBrowserNotice gradeLoop />}
 
                  <div>
                    {state.assignment.problems.map((problem, idx) => (

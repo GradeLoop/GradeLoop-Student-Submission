@@ -88,7 +88,7 @@ await build({
       import * as React from 'react';
       import { renderToStaticMarkup } from 'react-dom/server';
       import InAppBrowserNotice from './components/InAppBrowserNotice';
-      export const render = () => renderToStaticMarkup(React.createElement(InAppBrowserNotice));
+      export const render = (props) => renderToStaticMarkup(React.createElement(InAppBrowserNotice, props));
     `,
     resolveDir: REPO,
     loader: 'tsx',
@@ -390,13 +390,13 @@ check('a storage that throws shows the notice rather than swallowing it', () => 
 // =====================================================
 // 3. The notice itself
 // =====================================================
-const renderWith = (ua, store) => {
+const renderWith = (ua, store, props) => {
   const savedNav = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   const savedWin = Object.getOwnPropertyDescriptor(globalThis, 'window');
   try {
     Object.defineProperty(globalThis, 'navigator', { value: { userAgent: ua }, configurable: true });
     Object.defineProperty(globalThis, 'window', { value: { sessionStorage: store ?? fakeStore() }, configurable: true });
-    return render();
+    return render(props);
   } finally {
     if (savedNav) Object.defineProperty(globalThis, 'navigator', savedNav); else delete globalThis.navigator;
     if (savedWin) Object.defineProperty(globalThis, 'window', savedWin); else delete globalThis.window;
@@ -479,11 +479,24 @@ check('the detection result is never written anywhere that outlives the tab', ()
     `the one write is not the dismissal flag: ${writes[0]}`);
 });
 
+check('on a GradeLoop assignment it has the words given, and is as easy to dismiss', () => {
+  const text = renderWith(WEBVIEW_UA, undefined, { gradeLoop: true });
+  const said = text.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
+  assert(said === 'You are in an app\'s built-in browser. It has less memory than your phone\'s own browser, and a photograph can fail to load without saying so. ' +
+    'Open this page in Chrome or Safari instead: tap the menu in the corner and choose "Open in browser". ' +
+    'You can carry on here if you would rather: nothing is blocked. Check that every photo you add appears in your answer.', said);
+  assert(/aria-label="Dismiss"/.test(text) && !/\bfixed\b|role="dialog"/.test(text), 'it blocks something');
+  assert(renderWith(CHROME_UA, undefined, { gradeLoop: true }) === '', 'it shows in ordinary Chrome');
+});
+
 check('the notice sits in the photograph step, not on the landing screen', () => {
   const uploader = readFileSync(join(REPO, 'components/PageUploader.tsx'), 'utf8');
   const app = readFileSync(join(REPO, 'App.tsx'), 'utf8');
   assert(/InAppBrowserNotice/.test(uploader), 'PageUploader does not render the notice');
-  assert(!/InAppBrowserNotice/.test(app), 'the notice is mounted outside the photograph step');
+  // GradeLoop has no such step: once, above the questions, where an image is asked for.
+  const mounts = app.match(/.*<InAppBrowserNotice.*/g) ?? [];
+  assert(mounts.length === 1 && /gradeLoop && asksForImages\(gradeLoop\) && <InAppBrowserNotice gradeLoop \/>/.test(mounts[0]),
+    'the notice is mounted outside the photograph step');
 });
 
 // ---------- report ----------
