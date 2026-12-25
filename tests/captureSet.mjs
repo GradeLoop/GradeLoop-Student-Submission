@@ -23,7 +23,7 @@
 // =====================================================
 
 import { build } from 'esbuild';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve, extname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -40,6 +40,8 @@ export const REAL_DIR = join(CAPTURE_DIR, 'real');
 // ---------- load the app's own modules, so the fixture and the code under
 // ---------- test cannot drift apart on geometry
 const outDir = mkdtempSync(join(tmpdir(), 'gb-student-capture-'));
+// Removed when the process ends, pass or fail.
+process.on('exit', () => rmSync(outDir, { recursive: true, force: true }));
 
 const VENDOR_WASM = join(REPO, 'vendor', 'zxingReaderWasm.ts');
 

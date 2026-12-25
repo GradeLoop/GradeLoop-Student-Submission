@@ -17,7 +17,7 @@
 
 import { build } from 'esbuild';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync, mkdtempSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -83,6 +83,8 @@ check('package.json pins zxing-wasm exactly, with no range',
 // A real build, into a temp directory, then read back.
 console.log('\n  the built bundle');
 const outDir = mkdtempSync(join(tmpdir(), 'gb-qr-bundle-'));
+// Removed when the process ends, pass or fail.
+process.on('exit', () => rmSync(outDir, { recursive: true, force: true }));
 await build({
   entryPoints: [join(REPO, 'services', 'qrDecode.ts')],
   outfile: join(outDir, 'bundle.js'),
