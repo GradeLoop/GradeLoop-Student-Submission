@@ -2,12 +2,10 @@
  * gradeloopWording.ts: every line a student sees only on a GradeLoop assignment.
  *
  * The words are written elsewhere and are put in here as given: do not edit one
- * to improve it. **A bracketed line is a placeholder, not proposed wording.** It
- * carries its number in the list of lines sent for wording, `placeholdersLeft`
- * names those still waiting, and none may be in a build that students get.
+ * to improve it. A new line waits as its number in brackets, `[WORDS 19]`, until its
+ * words come. `placeholdersLeft` names those, and none may be in a build that
+ * students get.
  */
-
-const waiting = (n: string): string => `[WORDS ${n}]`;
 
 export const GRADELOOP_WORDING = {
   /** 1. Beside a typed answer that asks for a number of words. */
@@ -15,7 +13,7 @@ export const GRADELOOP_WORDING = {
   /** 2. Beside a typed answer close to its limit, and over it. */
   nearLimit: (written: number, limit: number): string => `${written} of ${limit} characters`,
   overLimit: (written: number, limit: number): string =>
-    `Too long by ${written - limit} characters. Shorten this answer to download.`,
+    `Too long by ${written - limit} ${written - limit === 1 ? 'character' : 'characters'}. Shorten this answer to download.`,
   /** 3. Download refused: an answer is too long. The units are listed under it. */
   tooLongHeading: 'An answer is too long',
   tooLongBody: 'Shorten these answers, then download again:',
@@ -24,7 +22,7 @@ export const GRADELOOP_WORDING = {
   /** 4. A package of a kind this app does not know. */
   unknownPackage: 'This assignment file is newer than this version of the app. Reload the page to get the latest app, then open the file again.',
   /** 5. A package that is damaged or incomplete. */
-  damagedPackage: waiting('5'),
+  damagedPackage: 'This assignment file is damaged or incomplete. Get the file again from your instructor\'s course page.',
   /** 6. The heading over the reference material. */
   referenceHeading: 'Reference material',
   /** 7a. An image that could not be opened. */
@@ -41,14 +39,16 @@ export const GRADELOOP_WORDING = {
   otherBackupNo: 'Keep my answers',
   /** 8. After the download. */
   downloadContents: 'Your file holds your typed answers and your images, ready to hand in.',
-  downloadSubmit: waiting('8 submit'),
+  downloadSubmit: 'Hand in this file where your instructor asked.',
   /** 9. While the file is built. */
   building: 'Making your file...',
   /** 15. Under the image box, where the older line states a size limit that is gone. */
   imageKinds: 'PNG, JPG or HEIC. Large photos are made smaller for you.',
   /** 18. After a reload, when the browser no longer has some of the images. */
   imagesMissing: (images: number): string =>
-    `${images} of your images are no longer in this browser. Your typed answers are kept. Add those images again before you download.`,
+    images === 1
+      ? '1 of your images is no longer in this browser. Your typed answers are kept. Add that image again before you download.'
+      : `${images} of your images are no longer in this browser. Your typed answers are kept. Add those images again before you download.`,
 } as const;
 
 /** The numbers still waiting for words, for the suite's report. */

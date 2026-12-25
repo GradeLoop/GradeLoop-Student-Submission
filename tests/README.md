@@ -45,8 +45,8 @@ the envelope were rewritten to prove the opposite claims rather than deleted.
   read whole or refused by kind; the submission is format 1.0, held to its closed
   key lists and to `fixtures/gradeloop_submission_golden.bsz`; typed answers have
   a limit and are never shortened; image answers are redrawn on white at 1,920
-  pixels; answers are not replaced without asking. It prints, without failing, how
-  many lines still wait for their approved words. An Assignment Maker file is
+  pixels; answers are not replaced without asking. Every line must be the
+  approved one, with no placeholder left. An Assignment Maker file is
   checked to be touched by none of it. `gradeloop-browser.mjs`
   (`npm run check:gradeloop`, needs Chrome and `vite preview` of a build) does the
   same as a student would, and `--faults-only` runs the four checks that an app

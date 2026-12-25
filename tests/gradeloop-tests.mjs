@@ -273,6 +273,7 @@ await check('the limit shows near it and over it, not before', () => {
 await check('the words are the ones given, letter for letter', () => same({
   1: W.words(12, 50), '2 near': W.nearLimit(190, 200), '2 over': W.overLimit(203, 200),
   '3 heading': W.tooLongHeading, '3 body': W.tooLongBody, '3 button': W.tooLongClose, 4: W.unknownPackage,
+  5: W.damagedPackage, '8 submit': W.downloadSubmit, '2 over by one': W.overLimit(201, 200), '18 one': W.imagesMissing(1),
   6: W.referenceHeading, '7a': W.unreadableImage('plot.png'), '7b heading': W.replaceHeading, '7b body': W.replaceBody,
   '7b replace': W.replaceYes, '7b keep': W.replaceNo, '7c heading': W.otherBackupHeading, '7c body': W.otherBackupBody,
   '7c load': W.otherBackupYes, '7c keep': W.otherBackupNo, '8 contents': W.downloadContents, 9: W.building,
@@ -282,6 +283,10 @@ await check('the words are the ones given, letter for letter', () => same({
   '2 over': 'Too long by 3 characters. Shorten this answer to download.',
   '3 heading': 'An answer is too long', '3 body': 'Shorten these answers, then download again:', '3 button': 'Back to my answers',
   4: 'This assignment file is newer than this version of the app. Reload the page to get the latest app, then open the file again.',
+  5: "This assignment file is damaged or incomplete. Get the file again from your instructor's course page.",
+  '8 submit': 'Hand in this file where your instructor asked.',
+  '2 over by one': 'Too long by 1 character. Shorten this answer to download.',
+  '18 one': '1 of your images is no longer in this browser. Your typed answers are kept. Add that image again before you download.',
   6: 'Reference material', '7a': 'plot.png cannot be opened. Try a JPEG or PNG, or take the photo again.',
   '7b heading': 'Replace your answers?',
   '7b body': 'Opening this file replaces the answers you have typed and the images you have added.',
@@ -293,6 +298,7 @@ await check('the words are the ones given, letter for letter', () => same({
   15: 'PNG, JPG or HEIC. Large photos are made smaller for you.',
   18: '3 of your images are no longer in this browser. Your typed answers are kept. Add those images again before you download.',
 }, 'words'));
+await check('no line is still a placeholder', () => same(words.placeholdersLeft(), [], 'waiting'));
 await check('the image box no longer states the old size limit', () => {
   const t = textOf(ui.problem(assignment, 1, {}));
   assert(!/3 MB/.test(t) && t.includes(W.imageKinds), t);
@@ -465,7 +471,5 @@ await check('it renders as before: "Problem 1: One", "Part a", the size line', (
 
 rmSync(outDir, { recursive: true, force: true });
 console.log(results.join('\n'));
-const left = words.placeholdersLeft();
-if (left.length) console.log(`\n  NOT READY FOR STUDENTS: ${left.length} lines still wait for their words: ${left.join(', ')}`);
 console.log(`\n${passed} passed, ${failed} failed\n`);
 process.exit(failed > 0 ? 1 : 0);
