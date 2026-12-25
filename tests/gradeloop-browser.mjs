@@ -89,6 +89,7 @@ const CLEAR = put('plot.png', (() => {
   return c.toBuffer('image/png');
 })());
 const BROKEN = put('broken.jpg', Buffer.alloc(6000, 0x5a));
+const NOT_ONE = put('notes.json', 'only some notes');
 
 // ---------- the browser ----------
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
@@ -400,6 +401,10 @@ try {
     check('the start screen has the two lines given, and names no zip', start.includes('Open the assignment file your instructor gave you (or try the demo).')
       && start.includes('Press Download submission to get one file, then hand in that file as your instructor asked.') && !/\bzip\b/i.test(start), start);
     await b.shot('start_screen');
+    check('the line under the demo button is the one given', start.includes('Try a sample homework with typed answers, math and photos.'));
+    await loader(b, NOT_ONE);
+    await sleep(800);
+    check('a file that is not an assignment gets the line given', b.dialogs.some(d => d.includes('This file is not an assignment. Open the assignment file your instructor gave you.')), b.dialogs.slice(-1).join());
     await click(b, /Try Demo Assignment/);
     check('the demo opens, titled "(demo)"', await b.until(`document.body.innerText.includes('Homework 1 (demo)') && document.querySelectorAll('textarea').length === 2`, 5000));
     await type(b, 0, 'Invented: $V = IR$');

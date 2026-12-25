@@ -1045,9 +1045,7 @@ const App: React.FC = () => {
         }
         alert(
           "Invalid Assignment File\n\n" +
-          "This file doesn't appear to be a valid assignment.\n\n" +
-          "Please use the assignment file your course/instructor provided — the zip you printed " +
-          "your pages from, or the assignment_spec.json inside it.\n\n" +
+          "This file is not an assignment. Open the assignment file your instructor gave you.\n\n" +
           "If you're trying to restore your previous work, use \"Load Work\" instead."
         );
       }
@@ -1887,7 +1885,7 @@ const App: React.FC = () => {
                       Try Demo Assignment
                     </button>
                     <p className="text-xs text-gray-400 max-w-xs">
-                      Explore all features with a sample math assignment
+                      Try a sample homework with typed answers, math and photos.
                     </p>
                   </div>
               </div>

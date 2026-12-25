@@ -317,6 +317,11 @@ await check('the start screen has the words given, and none about a zip', () => 
   assert(t.includes('Press Download submission to get one file, then hand in that file as your instructor asked.'), 'line 2');
   assert(!/\bzip\b/i.test(t), 'a zip is still named');
 });
+await check('the line under the demo button, and the one for a file that is not an assignment, are the ones given', () => {
+  assert(textOf(app).includes('Try a sample homework with typed answers, math and photos.'), 'under the demo button');
+  assert(app.includes('"This file is not an assignment. Open the assignment file your instructor gave you.\\n\\n"'), 'not an assignment');
+  assert(!/zip you printed your pages|assignment_spec\.json inside it/.test(app), 'the older line is still there');
+});
 await check('the demo is a package the reader accepts as it is, titled "(demo)"', () => {
   const read = gl.readGradeLoopPackage(JSON.parse(JSON.stringify(demo.DEMO_ASSIGNMENT)));
   assert(read.ok, read.detail);
