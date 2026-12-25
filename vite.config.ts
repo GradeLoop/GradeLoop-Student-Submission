@@ -1,5 +1,5 @@
 import path from 'path';
-import { defineConfig, loadEnv } from 'vite';
+import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { execSync } from 'child_process';
 
@@ -46,9 +46,8 @@ const librariesOnly = () => ({
   },
 });
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(() => {
     const version = appVersion();
-    const env = loadEnv(mode, '.', '');
     return {
       base: '/GradeBridge-Student-Submission/',
       server: {
@@ -65,8 +64,6 @@ export default defineConfig(({ mode }) => {
       },
       define: {
         __APP_VERSION__: JSON.stringify(version),
-        'process.env.API_KEY': JSON.stringify(env.GEMINI_API_KEY),
-        'process.env.GEMINI_API_KEY': JSON.stringify(env.GEMINI_API_KEY)
       },
       resolve: {
         alias: {
