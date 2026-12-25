@@ -32,6 +32,8 @@ const opt = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : null
 const APP_URL = opt('--url') ?? 'http://localhost:4317/GradeBridge-Student-Submission/';
 const SHOTS = opt('--shots');
 const FAULTS_ONLY = args.includes('--faults-only');
+/** Draws every change this many milliseconds late, as a busy computer does. A check that then fails looked too early. */
+const LATE = Number(opt('--late') ?? 0);
 const CHROME = process.env.CHROME_PATH ?? (process.platform === 'win32'
   ? join(process.env.ProgramFiles ?? process.env.PROGRAMFILES ?? '', 'Google', 'Chrome', 'Application', 'chrome.exe')
   : 'google-chrome');
@@ -130,6 +132,8 @@ const openBrowser = async (port) => {
   const inputs = (test) => evaluate(`[...document.querySelectorAll('input[type=file]')].map((e, i) => (${test})(e) ? i : -1).filter(i => i >= 0)`);
   const close = async () => { ws.close(); proc.kill(); await sleep(800); try { rmSync(profile, { recursive: true, force: true }); } catch {} };
   await send('Page.enable'); await send('Runtime.enable'); await send('DOM.enable');
+  if (LATE) await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { const post = MessagePort.prototype.postMessage;
+    MessagePort.prototype.postMessage = function (...a) { setTimeout(() => post.apply(this, a), ${LATE}); }; })()` });
   await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloads });
   await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
   const open = async () => {
@@ -311,6 +315,8 @@ try {
 
     // =====================================================
     console.log('  the questions, answered both ways');
+    // The panel listens for Escape from the moment it takes the focus.
+    await b.until(`document.activeElement?.id === 'gradeloop-panel-heading'`, 5000);
     await b.shot('replace_question');
     await b.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
     await sleep(300);
@@ -349,6 +355,8 @@ try {
     await b.shot('refused_package');
 
     await loadFresh(b);
+    // Math is typeset just after the text is first shown.
+    await b.until(`document.querySelectorAll('#main-scroll .katex').length >= 2 && !/\\$V_T/.test(document.getElementById('main-scroll').innerText)`, 5000);
     const text = await b.evaluate(`document.getElementById('main-scroll').innerText`);
     check('the package\'s names are shown as they are', ['Problem 1: Common-emitter stage', '1(b)(ii)', '3(b)'].every(s => text.includes(s)) && !/PART [A-Z]\b/i.test(text));
     check('math is typeset in the instructions and in the reference', !/\$V_T/.test(text) && await b.evaluate(`document.querySelectorAll('#main-scroll .katex').length`) >= 2);

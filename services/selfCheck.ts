@@ -70,6 +70,27 @@ export const pdfPages = (pdf: string): { count: number; allLetter: boolean } => 
 };
 
 /**
+ * GradeLoop: the units whose images are not all in the archive, by unit id.
+ * Counted three ways, and all must agree: the image entries really in the
+ * archive's bytes, the number its payload states, and the number the student's
+ * answers hold. Empty when every photograph is there.
+ */
+export const unitsShortOfImages = async (
+  zipData: Blob | Uint8Array | ArrayBuffer, expected: Record<string, number>,
+): Promise<string[]> => {
+  const zip = await JSZip.loadAsync(zipData);
+  const names = Object.keys(zip.files);
+  const payloadName = names.find(n => !n.includes('/') && n.endsWith('.json'));
+  const payload = JSON.parse(await zip.file(payloadName ?? '')!.async('string')) as {
+    submission_data?: Record<string, { images_submitted?: unknown }>;
+  };
+  return Object.keys(expected).filter(unit => {
+    const inside = names.filter(n => n.startsWith(`${unit}_image_`) && n.endsWith('.jpg')).length;
+    return inside !== expected[unit] || payload.submission_data?.[unit]?.images_submitted !== expected[unit];
+  });
+};
+
+/**
  * Checks a built archive. `generic` says whether it is a generic-page
  * submission, which carries the answers PDF; the caller knows, and the archive
  * is not trusted to say.

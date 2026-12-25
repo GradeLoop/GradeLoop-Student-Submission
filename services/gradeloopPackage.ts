@@ -222,6 +222,11 @@ export const answersTooLong = (a: Assignment, data: SubmissionData): TooLongAnsw
   }));
 };
 
+/** How many images each unit's answer holds, by unit id. What a submission must carry. */
+export const imagesExpected = (a: GradeLoopAssignment, data: SubmissionData): Record<string, number> =>
+  Object.fromEntries(a.problems.flatMap((p, pi) => p.subsections.map((sub, si) =>
+    [sub.id, sub.submissionType === 'Text' ? 0 : data[`p${pi}_s${si}`]?.imageAnswers?.length ?? 0])));
+
 // ---------- work that a load would replace ----------
 
 /** Whether there is anything a student would lose. Emptied boxes are not work. */

@@ -227,6 +227,7 @@ await checkAsync('a bare spec under any name still loads', async () => {
 // 4. Ambiguity and absence both refuse
 // =====================================================
 console.log('\n  4. refusals');
+const NOT_AN_ASSIGNMENT = 'This file is not an assignment. Open the assignment file your instructor gave you.';
 
 await checkAsync('two qualifying specs refuse, and name them', async () => {
   const err = await refusal(async () => openZip([
@@ -255,20 +256,18 @@ await checkAsync('an instructor-shaped zip refuses rather than loading the answe
     `the instructor zip did not refuse: ${err && err.message}`);
 });
 
-await checkAsync('a zip with no qualifying spec refuses, and names the PDF it did hold', async () => {
+await checkAsync('a zip with no qualifying spec refuses, with the line given', async () => {
   const err = await refusal(async () => openZip([
     ['ENG17_Homework_1.pdf', PDF_BYTES],
     [CSV_NAME, CSV_TEXT],
   ]));
-  assert(err && /no assignment file/.test(err.message), `wrong refusal: ${err && err.message}`);
-  assert(/ENG17_Homework_1\.pdf/.test(err.message) && /sheet you print/.test(err.message),
-    `the refusal does not point at the PDF: ${err.message}`);
+  assertEqual(err && err.message, NOT_AN_ASSIGNMENT, 'wrong refusal');
 });
 
-await checkAsync('a bare PDF is refused as the sheet to print', async () => {
+await checkAsync('a bare PDF is refused, with the line given', async () => {
   const err = await refusal(async () => bundle.loadAssignmentBundle(asFile(PDF_BYTES)));
   assert(err && err.name === 'BundleError', `expected a BundleError, got ${err && err.message}`);
-  assert(/sheet you print/.test(err.message), `wrong refusal: ${err.message}`);
+  assertEqual(err.message, NOT_AN_ASSIGNMENT, 'wrong refusal');
 });
 
 await checkAsync('a bare layout csv is refused as the layout file', async () => {

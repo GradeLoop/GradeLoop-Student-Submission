@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
+import { flushSync } from 'react-dom';
 import { convertHeicIfNeeded, isHeic } from '../imageIngest';
 import { SUBMISSION_TYPES, AI_GRADED_TYPES, AI_GRADED_WORD_RANGES } from '../constants';
 import { SubmissionData } from '../types';
@@ -16,6 +17,11 @@ type Answer = SubmissionData['key'];
  * added to the answer as it is by then and not as it was when picked.
  */
 export type AnswerUpdate = (id: string, change: (now: Answer) => Answer) => void;
+/**
+ * How a batch of picked images ended: null when every one is in the answer AND
+ * on the page, otherwise what brings the line that says why not into view.
+ */
+export type ImagesAdded = null | (() => void);
 
 /** From this share of the limit on, the count is shown. */
 const NEAR_LIMIT = 0.9;
@@ -54,7 +60,7 @@ interface SubmissionWidgetProps {
   gradeLoop?: {
     maxCharacters: number;
     update?: AnswerUpdate;
-    pending?: (work: Promise<void>) => void;
+    pending?: (work: Promise<ImagesAdded>) => void;
   };
 }
 
@@ -64,6 +70,7 @@ const SubmissionWidget: React.FC<SubmissionWidgetProps> = ({ type, id, maxImages
   const [converting, setConverting] = useState(false);
   /** Shown in the page, not in an alert: a suppressed alert would refuse in silence. */
   const [refusal, setRefusal] = useState<string | null>(null);
+  const refusalLine = useRef<HTMLParagraphElement>(null);
   /** GradeLoop: images are being prepared. */
   const [preparing, setPreparing] = useState(false);
   /** GradeLoop: one batch of files at a time, in the order they were picked. */
@@ -76,16 +83,24 @@ const SubmissionWidget: React.FC<SubmissionWidgetProps> = ({ type, id, maxImages
    * GradeLoop: each file is shrunk to the JPEG that will be handed in as it is
    * added (`services/answerImage.ts`). One that cannot be read is refused here,
    * in the page and by name, and the others are kept.
+   *
+   * The work is not over until the page HOLDS what it changed, so both changes
+   * are drawn at once (`flushSync`). Download waits for this work and then reads
+   * the page's answers: when it was over a moment before the page was drawn, a
+   * submission was built from the answers as they were before the photographs.
    */
   const addAnswerImages = (files: File[], update: AnswerUpdate): void => {
     setRefusal(null);
     waiting.current += 1;
     setPreparing(true);
     if (files.some(isHeic)) setConverting(true);
-    const work = queue.current.then(async () => {
+    const refuse = (why: string): ImagesAdded => {
+      flushSync(() => setRefusal(why));
+      return () => refusalLine.current?.scrollIntoView({ block: 'center' });
+    };
+    const work = queue.current.then(async (): Promise<ImagesAdded> => {
       if (held.current + files.length > maxImages) {
-        setRefusal(`Maximum ${maxImages} images allowed for this problem.`);
-        return;
+        return refuse(`Maximum ${maxImages} images allowed for this problem.`);
       }
       const ready: string[] = [];
       const unreadable: string[] = [];
@@ -99,14 +114,15 @@ const SubmissionWidget: React.FC<SubmissionWidgetProps> = ({ type, id, maxImages
       }
       if (ready.length > 0) {
         held.current += ready.length;
-        update(id, now => ({ ...now, imageAnswers: [...(now?.imageAnswers ?? []), ...ready] }));
+        flushSync(() => update(id, now => ({ ...now, imageAnswers: [...(now?.imageAnswers ?? []), ...ready] })));
       }
-      if (unreadable.length > 0) setRefusal(unreadable.join('\n'));
+      return unreadable.length > 0 ? refuse(unreadable.join('\n')) : null;
     }).finally(() => {
       waiting.current -= 1;
       if (waiting.current === 0) { setPreparing(false); setConverting(false); }
     });
-    queue.current = work;
+    // One failed batch must not take the later ones with it.
+    queue.current = work.then(() => undefined, () => undefined);
     gradeLoop?.pending?.(work);
   };
 
@@ -291,7 +307,7 @@ const SubmissionWidget: React.FC<SubmissionWidgetProps> = ({ type, id, maxImages
           </div>
         </div>
         {refusal && (
-          <p className={`text-sm text-red-800 bg-red-50 border border-red-200 rounded-md px-3 py-2${gradeLoop ? ' whitespace-pre-line' : ''}`} role="alert">
+          <p ref={refusalLine} className={`text-sm text-red-800 bg-red-50 border border-red-200 rounded-md px-3 py-2${gradeLoop ? ' whitespace-pre-line' : ''}`} role="alert">
             {refusal}
           </p>
         )}
@@ -401,7 +417,7 @@ const SubmissionWidget: React.FC<SubmissionWidgetProps> = ({ type, id, maxImages
             </div>
           </div>
           {refusal && (
-            <p className={`text-sm text-red-800 bg-red-50 border border-red-200 rounded-md px-3 py-2${gradeLoop ? ' whitespace-pre-line' : ''}`} role="alert">
+            <p ref={refusalLine} className={`text-sm text-red-800 bg-red-50 border border-red-200 rounded-md px-3 py-2${gradeLoop ? ' whitespace-pre-line' : ''}`} role="alert">
               {refusal}
             </p>
           )}

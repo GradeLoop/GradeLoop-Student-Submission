@@ -1,6 +1,6 @@
 import React from 'react';
 import { Problem, Subsection, SubmissionData, SubmissionType } from '../types';
-import SubmissionWidget, { type AnswerUpdate } from './SubmissionWidget';
+import SubmissionWidget, { type AnswerUpdate, type ImagesAdded } from './SubmissionWidget';
 import { maxCharactersOf } from '../services/gradeloopPackage';
 import { LatexContent } from './KatexRenderer';
 
@@ -16,7 +16,7 @@ interface ProblemRendererProps {
   /** GradeLoop only: changes one answer from what it is at that moment. */
   onAnswerUpdate?: AnswerUpdate;
   /** GradeLoop only: told of every image still being prepared. */
-  onImagePending?: (work: Promise<void>) => void;
+  onImagePending?: (work: Promise<ImagesAdded>) => void;
 }
 
 const AI_GRADED_STRINGS = new Set([

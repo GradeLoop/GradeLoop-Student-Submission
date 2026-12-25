@@ -173,6 +173,23 @@ await check('the app\'s own reading of the file finds it complete', async () => 
   same(await self.checkBuiltSuitcase(bytes, false), { ok: true, pages: null, problems: [] }, 'self check');
 });
 const golden = await JSZip.loadAsync(readFileSync(GOLDEN_BSZ_PATH));
+await check('photographs are counted in the file itself: one missing, one extra or a wrong count is found', async () => {
+  const zip = await JSZip.loadAsync(readFileSync(GOLDEN_BSZ_PATH));
+  const want = gl.imagesExpected(assignment, answers());
+  same(want, { q00: 0, q01: 0, q02: 2, q03: 1, q04: 0, q05: 0 }, 'expected');
+  const bytes = () => zip.generateAsync({ type: 'uint8array' });
+  same(await self.unitsShortOfImages(await bytes(), want), [], 'the golden file');
+  same(await self.unitsShortOfImages(await bytes(), { ...want, q01: 1 }), ['q01'], 'one more on the page than in the file');
+  zip.remove('q02_image_2.jpg');
+  same(await self.unitsShortOfImages(await bytes(), want), ['q02'], 'one taken out of the file, still stated');
+});
+await check('Download waits for the photographs themselves, not for a length of time', () => {
+  const src = readFileSync(join(REPO, 'App.tsx'), 'utf8');
+  const body = src.slice(src.indexOf('const runSubmissionDownload'), src.indexOf('const latestDownload'));
+  assert(!/setTimeout\(resolve/.test(body), 'a fixed wait is back');
+  const last = body.indexOf('now.submissionData !== state.submissionData'), save = body.indexOf('downloadBlob(zipBlob');
+  assert(last > 0 && last < save && !/await /.test(body.slice(last, save)), 'something is awaited between the last look and the file');
+});
 await check('the golden .bsz: the same entries in the same order, the same bytes in each', async () => {
   same(built.entries, Object.keys(golden.files), 'entries');
   for (const name of built.entries) {

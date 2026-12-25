@@ -153,6 +153,9 @@ export const looksLikeLayoutCsv = (bytes: Uint8Array): boolean => {
   return LAYOUT_COLUMNS.every(c => cells.has(c));
 };
 
+/** Words as given (24 December 2026): a PDF, or a zip with no assignment in it. */
+const NOT_AN_ASSIGNMENT = 'This file is not an assignment. Open the assignment file your instructor gave you.';
+
 const isMacJunk = (path: string): boolean =>
   path.startsWith('__MACOSX/') || baseName(path).startsWith('._');
 
@@ -218,11 +221,7 @@ export const loadAssignmentBundle = async (file: File): Promise<LoadedBundle> =>
     // these sit in the same download as the spec and are the two plausible
     // mistakes; anything else falls through to the caller's generic message.
     if (looksLikePdf(bytes)) {
-      throw new BundleError(
-        'That is the sheet you print, not the file you load.\n\n' +
-        'Print it, write your answers on it, then come back and load the other file from the ' +
-        'same download.'
-      );
+      throw new BundleError(NOT_AN_ASSIGNMENT);
     }
     if (looksLikeLayoutCsv(bytes)) {
       throw new BundleError(
@@ -258,18 +257,7 @@ export const loadAssignmentBundle = async (file: File): Promise<LoadedBundle> =>
 
   const specFiles = read.filter(e => looksLikeSpec(e.bytes));
   if (specFiles.length === 0) {
-    // Name the two files a student is most likely to be holding instead, since
-    // a bare list of names does not tell them what to do next.
-    const pdf = read.find(e => looksLikePdf(e.bytes));
-    const hint = pdf
-      ? `\n\nThat zip does hold ${pdf.name}, which is the sheet you print. The file you load ` +
-        'should be in the same download.'
-      : '';
-    throw new BundleError(
-      'That zip has no assignment file in it.\n\n' +
-      'Load the assignment your instructor gave you — the zip or the file you printed the PDF ' +
-      `from. This zip contains: ${entries.map(e => e.name).join(', ') || '(nothing)'}${hint}`
-    );
+    throw new BundleError(NOT_AN_ASSIGNMENT);
   }
   if (specFiles.length > 1) {
     throw new BundleError(

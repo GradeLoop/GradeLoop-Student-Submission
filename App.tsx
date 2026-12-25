@@ -42,18 +42,19 @@ import {
 import { GENERIC_WORDING } from './services/genericWording';
 import { assignmentLoadRefusal, gradeLoopLoadRefusal, type LoadRefusal } from './services/loadRefusal';
 import {
-  answersTooLong, asksBeforeReplacing, backupMatch, declaresFormat, fingerprintOf, isGradeLoop, readGradeLoopPackage,
+  answersTooLong, asksBeforeReplacing, backupMatch, declaresFormat, fingerprintOf, imagesExpected, isGradeLoop, readGradeLoopPackage,
   type TooLongAnswer,
 } from './services/gradeloopPackage';
 import { GRADELOOP_WORDING } from './services/gradeloopWording';
 import { redrawAnswerImage } from './services/answerImage';
 import { forgetUnused, restoreImages, storeNewImages, withReferences, type StoredImages } from './services/answerStore';
 import GradeLoopPanel from './components/GradeLoopPanel';
-import type { AnswerUpdate } from './components/SubmissionWidget';
+import type { AnswerUpdate, ImagesAdded } from './components/SubmissionWidget';
 import LoadRefusalPanel from './components/LoadRefusalPanel';
 import { initQrReader } from './services/qrDecode';
 import {
   ANSWER_TOO_LONG, PACKAGE_INCOMPLETE, SUBMISSION_ZIP_OPTIONS, buildSubmissionPackage, cropBlobKey, cropList,
+  packageIncompleteError,
   submissionArchive, submissionBaseName,
 } from './services/submissionPackage';
 import PackageIncomplete from './components/PackageIncomplete';
@@ -61,7 +62,7 @@ import SelfCheckPanel from './components/SelfCheckPanel';
 import StaleVersion from './components/StaleVersion';
 import { FRESHNESS_WORDING, checkFreshness } from './services/freshness';
 import { APP_VERSION } from './services/appVersion';
-import { checkBuiltSuitcase, type SelfCheckResult } from './services/selfCheck';
+import { checkBuiltSuitcase, unitsShortOfImages, type SelfCheckResult } from './services/selfCheck';
 
 function downsampleImage(dataUri: string, maxPx = 1920, quality = 0.82): Promise<string> {
   return new Promise((resolve) => {
@@ -243,10 +244,11 @@ const App: React.FC = () => {
   const storedImages = useRef<StoredImages>(new Map());
   const draftQueue = useRef<Promise<void>>(Promise.resolve());
   /** GradeLoop: images being prepared. Download waits for them. */
-  const pendingImages = useRef(new Set<Promise<void>>());
-  const trackPendingImage = (work: Promise<void>): void => {
+  const pendingImages = useRef(new Set<Promise<ImagesAdded>>());
+  const trackPendingImage = (work: Promise<ImagesAdded>): void => {
     pendingImages.current.add(work);
-    void work.finally(() => pendingImages.current.delete(work));
+    const over = (): void => { pendingImages.current.delete(work); };
+    work.then(over, over);
   };
 
   /** region_id currently being re-cut, so the review row can say so. */
@@ -1063,8 +1065,13 @@ const App: React.FC = () => {
     if (!askedToReplace(DEMO_ASSIGNMENT, go)) go();
   };
 
-  const handleExportWork = async () => {
+  const handleExportWork = async (): Promise<void> => {
     if (!state.assignment) return;
+    // GradeLoop: a photograph picked a moment ago belongs in the backup too.
+    if (pendingImages.current.size > 0) {
+      await Promise.allSettled([...pendingImages.current]);
+      return latestExport.current();
+    }
     const backup: BackupData = {
       submission_data: state.submissionData,
       assignment_title: state.assignment.title,
@@ -1372,10 +1379,20 @@ const App: React.FC = () => {
     if (!state.assignment) return;
 
     // GradeLoop: an image picked a moment ago is part of the answer. Wait for
-    // it, then start again from the render that holds it.
+    // it, then start again. That work ends only once the page holds the image,
+    // so `latestDownload` is the download of a page that has it: there is no
+    // time to guess. (It was 50 ms until 24 December 2026, and a slower page
+    // handed in a submission without its photographs.)
+    //
+    // An image that could not be added stops here, at the line that names it: a
+    // file made now would lack a photograph the student believes is in it.
+    // GUARD DIRECTION: constructive, may fail CLOSED: the line is brought into
+    // view, says what to do, and pressing Download again goes on without it.
     if (pendingImages.current.size > 0) {
-      await Promise.allSettled([...pendingImages.current]);
-      await new Promise(resolve => setTimeout(resolve, 50));
+      const ended = await Promise.allSettled([...pendingImages.current]);
+      if (ended.some(e => e.status === 'rejected')) { setPackageIncomplete(ack); return; }
+      const refused = ended.map(e => (e.status === 'fulfilled' ? e.value : null)).find(show => show !== null);
+      if (refused) { refused(); return; }
       return latestDownload.current(ack);
     }
 
@@ -1536,6 +1553,22 @@ const App: React.FC = () => {
       // cannot run is no reason to withhold the file.
       const checked = await checkBuiltSuitcase(zipBlob, isGeneric).catch(() => null);
 
+      if (gradeLoop) {
+        // Every photograph counted in the archive itself. One that is missing
+        // means no file, and the page says to try again.
+        const short = await unitsShortOfImages(zipBlob, imagesExpected(gradeLoop, state.submissionData)).catch(() => []);
+        if (short.length > 0) throw packageIncompleteError(`images are missing from ${short.join(', ')}.`);
+
+        // The last look, with nothing awaited between it and the file: if the
+        // student added or changed an answer while this was built, what was
+        // built is old. Start again; the changed answers are confirmed again.
+        const now = latestState.current;
+        if (pendingImages.current.size > 0 || now.submissionData !== state.submissionData || now.assignment !== state.assignment) {
+          setStatusMessage('');
+          return latestDownload.current(ack);
+        }
+      }
+
       downloadBlob(zipBlob, archive.fileName);
       if (checked) setSelfCheck(checked);
       // The attempt is over, so the acknowledgements it carried expire with it.
@@ -1594,9 +1627,17 @@ const App: React.FC = () => {
     }
   };
 
-  /** The download as the latest render has it, for one that had to wait. */
+  /** The download and the backup as the latest render has them, for one that had to wait. */
   const latestDownload = useRef(runSubmissionDownload);
   latestDownload.current = runSubmissionDownload;
+  const latestExport = useRef(handleExportWork);
+  latestExport.current = handleExportWork;
+
+  // GradeLoop: "Your submission file is complete" is about the answers as they
+  // were. Once one changes, it no longer is, so it does not stay up.
+  useEffect(() => {
+    if (isGradeLoop(latestState.current.assignment)) setSelfCheck(null);
+  }, [state.submissionData]);
 
   /** What the buttons call. Zero-arg, so an event can never become the flag. */
   const handleDownloadForGradescope = (): void => { void runSubmissionDownload(NO_ACKS); };
