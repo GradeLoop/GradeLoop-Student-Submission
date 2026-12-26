@@ -92,7 +92,9 @@ const CLEAR = put('plot.png', (() => {
 })());
 const BROKEN = put('broken.jpg', Buffer.alloc(6000, 0x5a));
 const NOT_ONE = put('notes.json', 'only some notes');
-
+/** An electronic assignment of the older kind, which loads without asking. */
+const OLDER = put('older.json', JSON.stringify({ courseCode: 'TEST7', title: 'Older kind', preamble: '', problems: [
+  { name: 'One', description: '', subsections: [{ name: 'a', description: 'Invented.', points: 1, submissionType: 'Text' }] }] }));
 // ---------- the browser ----------
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const openBrowser = async (port) => {
@@ -166,6 +168,8 @@ const type = (b, n, text) => b.evaluate(`(() => { const t = document.querySelect
 const typed = (b, n) => b.evaluate(`document.querySelectorAll('textarea')[${n}]?.value`);
 const loader = async (b, file) => b.setFiles((await b.inputs(`e => /zip/.test(e.accept)`))[0], [file]);
 const backupLoader = async (b, file) => b.setFiles((await b.inputs(`e => e.accept === '.json'`))[0], [file]);
+/** Presses the button first, as a person does; no window opens, since no person pressed it. */
+const pressAndPick = async (b, button, load, file) => { await click(b, button); await load(b, file); await sleep(700); };
 const images = async (b, n, files) => b.setFiles((await b.inputs(`e => /heic/.test(e.accept)`))[n], files);
 const shown = (n) => `document.querySelectorAll('img[alt^="Uploaded"]').length === ${n}`;
 const loadFresh = async (b) => {
@@ -417,6 +421,41 @@ try {
     await b.send('Emulation.setUserAgentOverride', { userAgent: '' });
 
     // =====================================================
+    console.log('  the same file, chosen again');
+    const UPLOAD = /^\s*Upload assignment\s*$/, CHANGE = /^\s*Change\s*$/, LOAD_WORK = /^\s*Load Work\s*$/, CLEAR_ALL = /Clear All Data/;
+    const fields = (n) => `document.querySelectorAll('textarea').length === ${n}`;
+    const afresh = async () => { await b.open(); await b.evaluate(`localStorage.clear()`); await b.open(); };
+    await afresh();
+    await pressAndPick(b, UPLOAD, loader, PACKAGE);
+    await b.waitFor(fields(5), 'the assignment');
+    await type(b, 0, 'an hour of work');
+    await sleep(300);
+    await pressAndPick(b, CHANGE, loader, PACKAGE);
+    check('with answers on the page: it asks first, and the answers are still there', await b.evaluate(`!!${PANEL}`) && await typed(b, 0) === 'an hour of work');
+    if (await b.evaluate(`!!${PANEL}`)) await panelButton(b, 0);
+    await sleep(300);
+    await click(b, CLEAR_ALL);
+    await b.until(fields(0), 5000);
+    await pressAndPick(b, UPLOAD, loader, PACKAGE);
+    check('after Clear All Data: it opens, with nothing in it', await b.evaluate(fields(5)) && await typed(b, 0) === '');
+    await afresh();
+    // Opened before its assignment, a backup shows nothing; the student opens the assignment, then the backup again.
+    await pressAndPick(b, LOAD_WORK, backupLoader, backup);
+    await pressAndPick(b, UPLOAD, loader, PACKAGE);
+    if (await b.evaluate(`!!${PANEL}`)) await panelButton(b, 1);
+    await b.waitFor(fields(5), 'the assignment');
+    const atFirst = await typed(b, 0);
+    await pressAndPick(b, LOAD_WORK, backupLoader, backup);
+    check('a backup opened too early: chosen again after the assignment, it is restored', atFirst === '' && await typed(b, 0) === 'an hour of work', JSON.stringify([atFirst, await typed(b, 0)]));
+    await afresh();
+    await pressAndPick(b, UPLOAD, loader, OLDER);
+    await b.waitFor(fields(1), 'the older kind');
+    await type(b, 0, 'an hour of work');
+    await sleep(300);
+    await pressAndPick(b, CHANGE, loader, OLDER);
+    check('an assignment of the older kind loads without asking, so there its answers stay', await typed(b, 0) === 'an hour of work', String(await typed(b, 0)));
+
+    // =====================================================
     console.log('  the start screen and the demo');
     await b.open();
     await b.evaluate(`localStorage.clear()`);
@@ -455,7 +494,7 @@ try {
     await b.waitFor(`!!${PANEL}`, 'the question');
     check('the question and both choices fit the screen', await b.evaluate(`[...${PANEL}.querySelectorAll('h2, button')].every(e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth; })`));
     await b.shot('phone_question');
-    check('no confirm dialog was used anywhere', !b.dialogs.some(d => d.startsWith('confirm')), b.dialogs.join(' | '));
+    check('no confirm dialog was used, but for Clear All Data and a backup with no assignment', !b.dialogs.some(d => d.startsWith('confirm') && !/clear all work|Really delete everything|haven't loaded an assignment/.test(d)), b.dialogs.join(' | '));
   }
 } catch (err) {
   check('the run finished', false, err.stack);

@@ -47,6 +47,18 @@ const Sidebar: React.FC<SidebarProps> = ({
     void load(file);
   };
 
+  /**
+   * Empties the box as it is opened, so the file chosen last can be chosen
+   * again, after Clear All Data for one.
+   *
+   * GUARD DIRECTION: **destructive**, fails CLOSED. An open assignment of the
+   * older kind is replaced without a question, answers and all. There the box
+   * stays full, and choosing the same file again does nothing.
+   */
+  const emptyFirst = (input: HTMLInputElement): void => {
+    if (!state.assignment || isGradeLoop(state.assignment)) input.value = '';
+  };
+
   // `h-full` and the internal scroll only apply once the sidebar is a
   // viewport-height column beside the content (lg and up). Stacked above the
   // content on a phone it sizes to its own content and scrolls with the page.
@@ -129,7 +141,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           {/* The student is given a zip — the `student/` folder of the
               instructor's export, the same file they printed the PDF from. A
               bare assignment_spec.json still loads, so both are accepted. */}
-          <input type="file" ref={assignmentInputRef} onChange={(e) => pick(e.target, onLoadAssignment)} accept=".zip,.json,application/zip,application/json" className="hidden" />
+          <input type="file" ref={assignmentInputRef} onClick={(e) => emptyFirst(e.currentTarget)} onChange={(e) => pick(e.target, onLoadAssignment)} accept=".zip,.json,application/zip,application/json" className="hidden" />
         </div>
 
         {/* Actions */}
@@ -143,7 +155,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                 <FileJson className="w-4 h-4" /> Load Work
              </button>
            </div>
-           <input type="file" ref={workInputRef} onChange={(e) => pick(e.target, onLoadWork)} accept=".json" className="hidden" />
+           <input type="file" ref={workInputRef} onClick={(e) => emptyFirst(e.currentTarget)} onChange={(e) => pick(e.target, onLoadWork)} accept=".json" className="hidden" />
            
            <button onClick={onClearWork} className="w-full flex items-center justify-center gap-2 text-red-400 hover:bg-red-950/30 hover:text-red-300 p-2 rounded border border-transparent hover:border-red-900 transition-colors text-xs">
               <Trash2 className="w-4 h-4" /> Clear All Data
