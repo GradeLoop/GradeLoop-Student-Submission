@@ -2,6 +2,7 @@ import React from 'react';
 import { Assignment, SubmissionData, Problem, Subsection, SubmissionType } from '../types';
 import { SUBMISSION_TYPES } from '../constants';
 import { LatexContent } from './KatexRenderer';
+import { plural } from '../services/plural';
 import { handwrittenPreviewNote } from '../services/previewWording';
 import { isGradeLoop } from '../services/gradeloopPackage';
 
@@ -223,7 +224,7 @@ const PrintView: React.FC<PrintViewProps> = ({ assignment, submissionData, handw
                          {isFirstSub && (
                            <div className="flex justify-between items-baseline mb-4 border-b-2 border-gray-100 pb-3 flex-none">
                              <h3 className="text-2xl font-bold text-black">{gradeLoop ? problem.name : <>Problem {pIdx + 1}{problem.name ? `: ${problem.name}` : ''}</>}</h3>
-                             <span className="text-base font-bold text-gray-600 bg-gray-100 px-3 py-1 rounded">{problemPoints} pts</span>
+                             <span className="text-base font-bold text-gray-600 bg-gray-100 px-3 py-1 rounded">{plural(problemPoints, 'pt')}</span>
                            </div>
                          )}
                          {isFirstSub && problem.description && (
@@ -239,7 +240,7 @@ const PrintView: React.FC<PrintViewProps> = ({ assignment, submissionData, handw
                             </span>
                             <span>Part {String.fromCharCode(97 + sIdx)}{sub.name ? `: ${sub.name}` : ''}</span>
                             </>}
-                            <span className="text-lg font-normal text-gray-500 ml-auto">({sub.points} points)</span>
+                            <span className="text-lg font-normal text-gray-500 ml-auto">({plural(sub.points, 'point')})</span>
                          </div>
 
                          {sub.description && (

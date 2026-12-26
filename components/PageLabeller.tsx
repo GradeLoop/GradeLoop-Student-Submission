@@ -71,7 +71,7 @@ const PageLabeller: React.FC<PageLabellerProps> = ({ parts, problems, crops, cro
       {current && key ? (
         <>
           <div className="flex items-baseline justify-between gap-2">
-            <h2 className="text-lg font-bold text-slate-800">{W.labelOnePage}</h2>
+            <h2 className="text-base sm:text-lg font-bold text-slate-800">{W.labelOnePage}</h2>
             <span className="text-sm text-gray-600 whitespace-nowrap" data-labeller-position>{index + 1} / {ordered.length}</span>
           </div>
 

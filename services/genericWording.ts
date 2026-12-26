@@ -74,18 +74,17 @@ export const GENERIC_WORDING = {
     'No part chosen yet. This page is still submitted, but it will not be filed under any part.',
   retakeThisPage: 'Retake this page',
 
-  // PageLabeller. NOT YET GIVEN: each waits as its number (order 1052, A4), and
-  // the release check in tests/gradeloop-browser.mjs refuses a build with one.
+  // PageLabeller. The words are given, 26 December 2026: do not edit one to improve it.
   /** Above the page and its part buttons. */
-  labelOnePage: '[WORDS P1]',
+  labelOnePage: 'Tap the part this page belongs to.',
   /** Button: the page before. */
-  labelPrevious: '[WORDS P2]',
+  labelPrevious: 'Previous page',
   /** Button: the next page, choosing nothing. */
-  labelNext: '[WORDS P3]',
+  labelNext: 'Skip this page',
   /** Under the part buttons: a page with several parts is ticked in the list below. */
-  labelSeveralParts: '[WORDS P4]',
+  labelSeveralParts: 'A page with more than one part: tick its parts in the list below.',
   /** When every page has a part. */
-  labelAllDone: '[WORDS P5]',
+  labelAllDone: 'Every page has a part. Check them in the list below, then continue.',
 
   /** GenericPageReview, the coverage panel above the list. §2 item 6: say, never block. */
   coverageMissing: 'No page yet for:',

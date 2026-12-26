@@ -135,7 +135,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                 onClick={handleAssignmentClick}
                 className="mt-3 w-full min-h-[44px] flex items-center justify-center gap-2 bg-slate-700 hover:bg-slate-600 rounded-lg border border-slate-500 text-sm font-medium text-white transition-colors"
               >
-                <Upload className="w-4 h-4" /> Change
+                <Upload className="w-4 h-4" /> Open another assignment file
               </button>
              </div>
           )}

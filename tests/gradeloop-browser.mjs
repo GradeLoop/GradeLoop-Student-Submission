@@ -474,8 +474,9 @@ try {
     console.log('  the sidebar');
     const side = (await b.evaluate(`document.querySelector('h1').closest('.bg-slate-900').innerText`)).replace(/\s+/g, ' ');
     check('counts are singular for one: "1 problem"', /\b1 problem\b(?!s)/.test(side) && /\b10 pts\b/.test(side) && await b.evaluate(`document.getElementById('main-scroll').innerText.includes('(1 pt)')`), side);
-    check('Change is a full-size button; Save Backup is on the page once', await b.evaluate(`(() => { const all = [...document.querySelectorAll('button')].filter(e => e.offsetParent); const c = all.find(e => /^\\s*Change\\s*$/.test(e.innerText)).getBoundingClientRect();
+    check('"Open another assignment file" is a full-size button; Save Backup is on the page once', await b.evaluate(`(() => { const all = [...document.querySelectorAll('button')].filter(e => e.offsetParent); const c = all.find(e => /^\\s*Open another assignment file\\s*$/.test(e.innerText)).getBoundingClientRect();
       return c.height >= 44 && c.width > 150 && all.filter(e => /Save Backup/.test(e.innerText)).length === 1; })()`));
+    check('the preview and the PDF say "(1 point)" and "(3 points)"', await b.evaluate(`(() => { const t = document.getElementById('pdf-content').textContent; return t.includes('(1 point)') && t.includes('(3 points)') && !t.includes('(1 points)'); })()`));
     check('Clear All Data is the last control of the sidebar', await b.evaluate(`/Clear All Data/.test([...document.querySelector('h1').closest('.bg-slate-900').querySelectorAll('button')].filter(e => e.offsetParent).at(-1).innerText)`));
     await b.shot('sidebar_after');
 
@@ -497,7 +498,7 @@ try {
 
     // =====================================================
     console.log('  the same file, chosen again');
-    const UPLOAD = /^\s*Upload assignment\s*$/, CHANGE = /^\s*Change\s*$/, LOAD_WORK = /^\s*Load Work\s*$/, CLEAR_ALL = /Clear All Data/;
+    const UPLOAD = /^\s*Upload assignment\s*$/, CHANGE = /^\s*Open another assignment file\s*$/, LOAD_WORK = /^\s*Load Work\s*$/, CLEAR_ALL = /Clear All Data/;
     const fields = (n) => `document.querySelectorAll('textarea').length === ${n}`;
     const afresh = async () => { await b.open(); await b.evaluate(`localStorage.clear()`); await b.open(); };
     await afresh();
