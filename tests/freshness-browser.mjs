@@ -1,9 +1,9 @@
 // =====================================================
 // Phase 1.10, end to end, in a real browser against the BUILT app
 // =====================================================
-// A newer version is served to an open page: Download builds nothing and
-// shows the reload panel; Reload keeps the work, and after it the download is
-// built. A page opened while a newer build is live shows the banner.
+// A page loaded while a newer build is live shows the banner, and Download
+// builds nothing and shows the reload panel; Reload keeps the work, and after it
+// the download is built. After the load nothing is asked (ruling E151).
 // `tests/freshness-tests.mjs` holds the logic.
 //
 // "A newer version" is served by rewriting the served `dist/version.json`
@@ -117,8 +117,16 @@ try {
   await sleep(1600);
   const before = await b.evaluate(STATE);
 
-  // A deploy happens while the page is open.
+  // A deploy happens, and the page is loaded again from an old copy: the load
+  // is when the app asks.
   serve('0000000');
+  await b.send('Page.reload', {});
+  await b.waitFor(`!!document.querySelector('[data-stale-banner]')`, 'the banner', 20000).catch(() => {});
+  check('a page loaded while a newer build is live shows the banner', await b.evaluate(`!!document.querySelector('[data-stale-banner]')`));
+  await b.waitFor(`document.querySelectorAll('select[id^=problem-for-]').length >= 1`, 'the page', 120000);
+  await sleep(1500);
+  await b.evaluate(tickPersonalInfo);
+  await sleep(600);
   await b.evaluate(clickDownload);
   await b.waitFor(`!!document.querySelector('[data-stale-version]')`, 'the reload panel', 20000).catch(() => {});
   check('Download on old code shows the reload panel', await b.evaluate(`!!document.querySelector('[data-stale-version]')`));
@@ -158,11 +166,16 @@ try {
     check('the self-check says complete', await b.evaluate(`document.querySelector('[data-self-check]')?.getAttribute('data-self-check') === 'complete'`));
   }
 
-  // A tab opened while a newer build is live shows the banner on load.
+  // Ruling E151: nothing is asked after the load. A deploy under an open page is
+  // not seen, and the download is built.
   serve('0000000');
-  await b.send('Page.reload', {});
-  await b.waitFor(`!!document.querySelector('[data-stale-banner]')`, 'the banner', 20000).catch(() => {});
-  check('a page loaded while a newer build is live shows the banner', await b.evaluate(`!!document.querySelector('[data-stale-banner]')`));
+  for (const f of readdirSync(dl)) rmSync(join(dl, f));
+  await b.evaluate(clickDownload);
+  for (let i = 0; i < 120 && !readdirSync(dl).some(f => f.endsWith('.zip')); i++) {
+    await b.evaluate(`[...document.querySelectorAll('button')].find(x => /Download anyway/.test(x.innerText))?.click()`);
+    await sleep(500);
+  }
+  check('a deploy under an open page: nothing is asked, and the download is built', readdirSync(dl).some(f => f.endsWith('.zip')) && !(await b.evaluate(`!!document.querySelector('[data-stale-version]')`)));
 } finally {
   serve(built.app_version);
   await b.close();

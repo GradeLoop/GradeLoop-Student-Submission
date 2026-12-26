@@ -46,16 +46,60 @@ const librariesOnly = () => ({
   },
 });
 
+/** KaTeX's letterforms, in the one format every browser of today reads. */
+const LETTERFORMS = /\/katex\/dist\/fonts\/[^/]+\.woff2$/;
+
+/**
+ * Everything a GradeLoop assignment needs comes with the page, so nothing is
+ * asked for afterwards: the styles, with the letterforms in them, are written
+ * into `index.html`, and the HEIC reader is fetched while the page loads. The
+ * PDF reader is not: it is fetched when a PDF is picked, which a GradeLoop
+ * assignment never asks for.
+ */
+const withThePage = () => ({
+  name: 'gradebridge-with-the-page',
+  apply: 'build' as const,
+  transformIndexHtml: {
+    order: 'post' as const,
+    handler(html: string, { bundle = {} }: { bundle?: Record<string, { type: string; fileName: string; source?: string | Uint8Array; moduleIds?: string[] }> }) {
+      let page = html;
+      for (const file of Object.values(bundle)) {
+        if (file.type !== 'asset' || !file.fileName.endsWith('.css')) continue;
+        const link = new RegExp(`<link rel="stylesheet"[^>]*${file.fileName.replace(/[.]/g, '\\.')}"[^>]*>`);
+        if (!link.test(page)) throw new Error(`no link to ${file.fileName} in index.html`);
+        page = page.replace(link, () => `<style>${String(file.source).replace(/<\/style/gi, '<\\/style')}</style>`);
+        delete bundle[file.fileName];
+      }
+      const heic = Object.values(bundle).find(f => f.type === 'chunk' && f.moduleIds?.some(id => id.replace(/\\/g, '/').includes('/node_modules/heic-to/')));
+      if (!heic) throw new Error('the HEIC reader is not a file of its own');
+      // Asked for by a script that runs once the app has started, so that the
+      // reader does not slow the app down, and before the page's load event.
+      // Making the PDF copies the page, and a copied link would fetch its file
+      // again: hence `data-html2canvas-ignore`.
+      const ask = `<script type="module">const l = document.createElement('link'); l.rel = 'modulepreload'; l.crossOrigin = ''; `
+        + `l.setAttribute('data-html2canvas-ignore', ''); l.href = '${BASE}${heic.fileName}'; document.head.append(l);</script>`;
+      return page
+        .replace(/<link rel="modulepreload"/g, '<link data-html2canvas-ignore rel="modulepreload"')
+        .replace('</body>', () => `  ${ask}\n  </body>`);
+    },
+  },
+});
+
+const BASE = '/GradeBridge-Student-Submission/';
+
 export default defineConfig(() => {
     const version = appVersion();
     return {
-      base: '/GradeBridge-Student-Submission/',
+      base: BASE,
       server: {
         port: 3001,
         host: '0.0.0.0',
       },
-      plugins: [react(), versionFile(version), librariesOnly()],
+      plugins: [react(), versionFile(version), librariesOnly(), withThePage()],
       build: {
+        assetsInlineLimit: (file: string) => (LETTERFORMS.test(file.replace(/\\/g, '/')) ? true : undefined),
+        // A file fetched later finds the rest already here; it need not name them again.
+        modulePreload: { resolveDependencies: (_: string, deps: string[], { hostType }: { hostType: 'html' | 'js' }) => (hostType === 'html' ? deps : []) },
         rollupOptions: {
           output: {
             manualChunks: (id: string) => (LIBRARIES.test(id.replace(/\\/g, '/')) ? LIBRARY_FILE : undefined),

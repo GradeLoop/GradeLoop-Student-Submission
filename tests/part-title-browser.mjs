@@ -19,7 +19,7 @@
 // =====================================================
 
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -37,8 +37,9 @@ const outDir = mkdtempSync(join(tmpdir(), 'gb-part-title-css-'));
 const vite = spawnSync(process.execPath, [join(REPO, 'node_modules', 'vite', 'bin', 'vite.js'), 'build', '--outDir', outDir, '--emptyOutDir', '--logLevel', 'error'],
   { cwd: REPO, encoding: 'utf8' });
 if (vite.status !== 0) { console.error(vite.stderr || vite.stdout); process.exit(2); }
-const cssFile = readdirSync(join(outDir, 'assets')).find(n => n.endsWith('.css'));
-const css = readFileSync(join(outDir, 'assets', cssFile), 'utf8');
+// The build writes the styles into the page.
+const css = [...readFileSync(join(outDir, 'index.html'), 'utf8').matchAll(/<style>([\s\S]*?)<\/style>/g)].map(m => m[1]).join('\n');
+if (!css) { console.error('no styles in the built index.html'); process.exit(2); }
 rmSync(outDir, { recursive: true, force: true });
 
 // ---- the component, with one long title ----

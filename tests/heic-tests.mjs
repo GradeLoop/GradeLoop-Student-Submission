@@ -8,7 +8,7 @@
 //
 // Here: which decoder runs in each case, with fakes for both; that a failure
 // reaches the student as the existing refusal; and that the dependency is
-// pinned, loaded lazily, and its licence noted. Real photographs are checked
+// pinned, run only when needed, and its licence noted. Real photographs are checked
 // by hand and never committed.
 //
 //   node tests/heic-tests.mjs

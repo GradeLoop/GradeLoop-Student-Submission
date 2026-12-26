@@ -3,14 +3,14 @@
 // =====================================================
 // PLAN_SUBMISSION_APP_FIXES_AND_REVAMP_2026-11-08, item 1.10. Three ENG 17
 // HW4 files were built by pre-20 October code in a tab kept open for weeks.
-// On load and before building a download, the app asks its own host which
+// As the page loads, and only then (ruling E151), the app asks its own host which
 // build is live; if it is not this one, the student is told to reload, the
 // download is not built, and their work survives the reload.
 //
 // Here: the check's answers against a fake host (current, newer, and every
 // kind of doubt, which must fail open); the panel's words; and the App's
-// wiring. The end-to-end run in a browser (serve a newer version to an open
-// page, reload, download) is `tests/freshness-browser.mjs`.
+// wiring. The end-to-end run in a browser (load while a newer version is
+// live, reload, download) is `tests/freshness-browser.mjs`.
 //
 //   node tests/freshness-tests.mjs
 // =====================================================
@@ -117,12 +117,17 @@ try {
 
 const APP = readFileSync(join(REPO, 'App.tsx'), 'utf8');
 await checkAsync('App: on load, a stale answer shows the banner, with Reload', async () => {
-  assert(/checkFreshness\(APP_VERSION, new URL\('\.\/', window\.location\.href\)\.href, fetch\)\s*\.then\(f => \{ if \(f\.state === 'stale'\) setStaleOnLoad\(true\); \}\)/.test(APP), 'load check');
+  assert(/void liveBuild\.then\(f => \{ if \(f\.state === 'stale'\) setStaleOnLoad\(true\); \}\)/.test(APP), 'load check');
   assert(/\{staleOnLoad && \([\s\S]{0,400}?onClick=\{reloadKeepingWork\}/.test(APP), 'banner');
 });
-await checkAsync('App: Download asks again, and on stale builds nothing (before the PDF and the package)', async () => {
+await checkAsync('the question is asked once, as the page loads, and nowhere in the App', async () => {
+  const index = readFileSync(join(REPO, 'index.tsx'), 'utf8');
+  assert(index.split('checkFreshness(').length === 2 && index.indexOf('checkFreshness(') < index.indexOf('root.render('), 'index.tsx');
+  assert(!APP.includes('checkFreshness('), 'App.tsx asks too');
+});
+await checkAsync('App: Download goes by that answer, and on stale builds nothing (before the PDF and the package)', async () => {
   const run = APP.indexOf('const runSubmissionDownload = async');
-  const ask = APP.indexOf("const fresh = await checkFreshness(", run);
+  const ask = APP.indexOf("const fresh = await liveBuild;", run);
   const gate = APP.indexOf("if (fresh.state === 'stale') {\n      setStaleGate(true);\n      return;\n    }", ask);
   const pdf = APP.indexOf("setPdfProgress({ active: true, phase: 'pdf'", run);
   const pkg = APP.indexOf('await buildSubmissionPackage(', run);

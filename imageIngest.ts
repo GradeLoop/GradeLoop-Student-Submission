@@ -86,10 +86,10 @@ export const decodeHeicNatively = async (file: Blob, quality: number): Promise<B
 
 /**
  * libheif, through `heic-to` (LGPL-3.0; pinned in package.json). Bundled into
- * the app and served from the app's own address as a separate chunk, which is
- * fetched only when a HEIC photo arrives that the browser cannot read: a
- * student who never uploads one never loads it. The `csp` build is used
- * because it needs no `eval`.
+ * the app and served from the app's own address as a separate chunk. The page
+ * asks for it as it loads (`vite.config.ts`), so that nothing is fetched while a
+ * student works; it runs only when a HEIC photo arrives that the browser cannot
+ * read. The `csp` build is used because it needs no `eval`.
  */
 export const convertHeicWithLibheif = async (file: Blob, quality: number): Promise<Blob> => {
   const { heicTo } = await import('heic-to/csp');

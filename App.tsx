@@ -61,7 +61,7 @@ import PackageIncomplete from './components/PackageIncomplete';
 import SelfCheckPanel from './components/SelfCheckPanel';
 import StaleVersion from './components/StaleVersion';
 import InAppBrowserNotice from './components/InAppBrowserNotice';
-import { FRESHNESS_WORDING, checkFreshness } from './services/freshness';
+import { FRESHNESS_WORDING, type Freshness } from './services/freshness';
 import { APP_VERSION } from './services/appVersion';
 import { checkBuiltSuitcase, unitsShortOfImages, type SelfCheckResult } from './services/selfCheck';
 
@@ -141,7 +141,7 @@ const AUTOSAVE_FAILED =
 
 const NO_ACKS: DownloadAcks = { shortfall: false, fit: false };
 
-const App: React.FC = () => {
+const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
   const [state, setState] = useState<AppState>({
     assignment: null,
     submissionData: {},
@@ -376,12 +376,11 @@ const App: React.FC = () => {
     initQrReader().catch(() => {});
   }, []);
 
-  // Phase 1.10: is this tab the live build? Same-origin, sends nothing, and
-  // fails open: only a clear answer naming another build shows the banner.
+  // Phase 1.10: is this tab the live build? Asked in `index.tsx` as the page
+  // loads. Fails open: only a clear answer naming another build shows the banner.
   useEffect(() => {
-    void checkFreshness(APP_VERSION, new URL('./', window.location.href).href, fetch)
-      .then(f => { if (f.state === 'stale') setStaleOnLoad(true); });
-  }, []);
+    void liveBuild.then(f => { if (f.state === 'stale') setStaleOnLoad(true); });
+  }, [liveBuild]);
 
   // Mobile detection
   useEffect(() => {
@@ -1420,10 +1419,10 @@ const App: React.FC = () => {
       return;
     }
 
-    // Phase 1.10: refuse to build on old code. Asked again here, not only on
-    // load, because a tab can sit open across a deploy. Fails open: no network
-    // or no answer builds as before.
-    const fresh = await checkFreshness(APP_VERSION, new URL('./', window.location.href).href, fetch);
+    // Phase 1.10: refuse to build on old code. By the answer of the page's load;
+    // nothing is asked here (ruling E151), so a tab left open across a deploy is
+    // not caught until it is loaded again. Fails open: no answer builds.
+    const fresh = await liveBuild;
     if (fresh.state === 'stale') {
       setStaleGate(true);
       return;

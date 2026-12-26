@@ -4,9 +4,11 @@
  *
  * **Why.** Three ENG 17 HW4 files had no answers PDF, no `fixed_layout` and no
  * `files` map: they were built by pre-20 October code in a tab kept open for
- * weeks (ENG17-90), and a deploy does nothing to a tab already open. So on
- * load, and again before building a download, the app asks the host which
- * build is live and compares it with its own (`services/appVersion.ts`).
+ * weeks (ENG17-90), and a deploy does nothing to a tab already open. So as
+ * the page loads the app asks the host which build is live and compares it with
+ * its own (`services/appVersion.ts`). Once: until 25 December 2026 it asked
+ * again before each download, which caught a tab left open across a deploy; by
+ * ruling E151 nothing is asked after the load.
  *
  * **The one network request the app makes**, and it is narrow: a GET of
  * `version.json` from the app's own address, written by the same build

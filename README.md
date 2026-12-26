@@ -390,14 +390,17 @@ app never calls; it is not a request.)
 (Safari). Otherwise the app converts them with libheif, through
 [`heic-to`](https://github.com/hoppergee/heic-to), pinned in `package.json`.
 `heic-to` is bundled into `dist/` as its own chunk and served from the app's
-address; it is fetched only when a HEIC photo arrives that the browser cannot
-read. It replaced `heic2any`. The approach follows an EEC 170 student's pull
+address. The page asks for it as it loads, once the app has started, and it runs
+only when a HEIC photo arrives that the browser cannot read. The styles and the
+letterforms for mathematics are inside `index.html`. So nothing is fetched while
+a student works, but for the PDF reader when a PDF is picked, which a GradeLoop
+assignment never asks for. `heic-to` replaced `heic2any`. The approach follows an EEC 170 student's pull
 request #1.
 
-**The one network request: `version.json`.** On load, and again before it
-builds a download, the app asks its own address which build is live, so a tab
-left open across a deploy does not build a submission with old code (Phase
-1.10). It is a GET of `version.json` from the app's own origin and nowhere
+**The one network request: `version.json`.** Once, as the page
+loads, the app asks its own address which build is live. If it is another one, the
+student is told to reload, and Download builds nothing until then (Phase 1.10). A
+tab left open across a deploy is not caught until it is loaded again. It is a GET of `version.json` from the app's own origin and nowhere
 else. It carries no student data and no credentials: the address is the app's
 own, plus a timestamp so no cache answers. The file is one small JSON line,
 `{"app_version": "<commit>"}`, written by the same build. The app reads that
