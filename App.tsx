@@ -6,6 +6,7 @@ import ProblemRenderer from './components/ProblemRenderer';
 import PageUploader from './components/PageUploader';
 import CropReview from './components/CropReview';
 import GenericPageReview from './components/GenericPageReview';
+import PageLabeller from './components/PageLabeller';
 import PrintView from './components/PrintView';
 import { LatexContent } from './components/KatexRenderer';
 import { PrivacyNotice } from './components/PrivacyNotice';
@@ -38,7 +39,7 @@ import { FitNotice, fitNoticeFromPayload } from './services/fitNotice';
 import { LayoutMapError, parseLayoutCsv } from './services/layoutMap';
 import { registerAndCropPage } from './services/pageCrops';
 import {
-  chooseGenericProblem, fieldsUrlKey, genericCompletenessNotice, genericCoverage, genericCropRecord, isGenericSheet,
+  chooseGenericProblem, fieldsUrlKey, genericCompletenessNotice, genericCoverage, genericCropRecord, isGenericSheet, labelGenericPage,
   mergeRecutCrops, toggleGenericPart,
 } from './services/genericSheet';
 import { GENERIC_WORDING } from './services/genericWording';
@@ -796,6 +797,11 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
       const crops = toggleGenericPart(prev.crops, key, partId, prev.assignment?.parts ?? []);
       return crops === prev.crops ? prev : { ...prev, crops };
     });
+  };
+
+  /** Generic sheet: one tap said which single part a page is. */
+  const handleLabelPage = (key: string, partId: string) => {
+    setState(prev => ({ ...prev, crops: labelGenericPage(prev.crops, key, partId, prev.assignment?.parts ?? []) }));
   };
 
   /** Generic sheet: retake one page from its review row. Keeps its place and its label. */
@@ -2002,6 +2008,16 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
                  {/* The generic answer page: the same review, and it is also
                      where the student says which part each page is. It lists
                      pages, not map regions, so it appears once there are any. */}
+                 {isHandwritten && isGeneric && (
+                   <PageLabeller
+                     parts={state.assignment.parts ?? []}
+                     problems={state.assignment.problems}
+                     crops={state.crops}
+                     cropUrls={cropUrls}
+                     pages={state.pages}
+                     onLabel={handleLabelPage}
+                   />
+                 )}
                  {isHandwritten && isGeneric && state.pages.length > 0 && (
                    <GenericPageReview
                      parts={state.assignment.parts ?? []}

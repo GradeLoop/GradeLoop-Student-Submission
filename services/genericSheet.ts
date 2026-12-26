@@ -270,6 +270,20 @@ export const toggleGenericPart = (
 };
 
 /**
+ * One tap in `PageLabeller`: the page is this one part, whatever it was before.
+ * The record is the one that choosing the part's problem and ticking only this
+ * part gives, so nothing downstream can tell the two ways apart.
+ */
+export const labelGenericPage = (
+  crops: Record<string, CropRef>, key: string, partId: string, parts: readonly GenericPart[],
+): Record<string, CropRef> => {
+  const crop = crops[key];
+  const part = parts.find(p => p.part_id === partId);
+  if (!crop || crop.partSource !== 'student' || !part) return crops;
+  return { ...crops, [key]: withParts(crop, part.problem_number, [partId]) };
+};
+
+/**
  * The student chose ONE part for a page, or chose again: the labelling there
  * was before a page could carry several parts, kept so that flow stays
  * expressible and its tests stay as written. `''` clears the choice. Only the

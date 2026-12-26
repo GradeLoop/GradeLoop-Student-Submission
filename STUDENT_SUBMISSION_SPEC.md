@@ -214,6 +214,11 @@ under the number of words asked for beside it. `services/unfinished.ts` makes it
 `components/UnfinishedAnswers.tsx` shows it when Download is pressed, before anything is built.
 It informs and never blocks, by the same rule.
 
+On the generic answer page, `components/PageLabeller.tsx` stands above the review: one page shown
+large, one tap on its part, and the next page with none is shown. It writes the record the
+review's own controls write (`labelGenericPage`), so the package cannot tell them apart. A page
+with several parts is ticked in the review.
+
 ### 8b. The fitting gate
 
 A second gate, added 20 October 2026 for work item W3 task 2, on the generic answer sheet

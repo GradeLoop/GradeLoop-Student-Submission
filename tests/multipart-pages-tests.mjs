@@ -60,6 +60,21 @@ const GENERIC_CROP_KEYS = ['region_id', 'part_id', 'part_source', 'page_k', 'is_
   'crop_source', 'student_review', 'quality_flags', 'file', 'width', 'height', 'page_file', 'part_page',
   'part_pages', 'ink', 'ink_bbox'];
 
+// The one-tap way and the list's way leave the same record, for every part and
+// whatever the page was before.
+await checkAsync('one tap records what choosing the problem and ticking one part records', async () => {
+  const parts = genericParts();
+  const { crops } = genericPagesAndCrops(P);
+  const page = Object.keys(crops)[0].split('@')[1];
+  const wholeProblem = parts.filter(p => p.problem_number === 1);
+  for (const before of [crops, tick(crops, page, 1, wholeProblem.map(p => p.part_id), parts), tick(crops, page, 2, [], parts)]) {
+    for (const p of parts) {
+      eq(P.labelGenericPage(before, key(page), p.part_id, parts), tick(before, page, p.problem_number, [p.part_id], parts), p.part_id);
+    }
+  }
+  eq(P.labelGenericPage(crops, key(page), '9(z)', parts), crops, 'a part that is not in the list');
+});
+
 // =====================================================
 // 1. The old flow, against the package 0b82d9b built
 // =====================================================
@@ -81,6 +96,10 @@ for (const [how, label] of [
       const part = parts.find(p => p.part_id === partId);
       crops = tick(crops, pageId, part.problem_number, [partId], parts);
     }
+    return crops;
+  }],
+  ['labelled with one tap per page', (crops) => {
+    for (const [pageId, partId] of OLD_FLOW_LABELS) if (partId) crops = P.labelGenericPage(crops, key(pageId), partId, genericParts());
     return crops;
   }],
   ['labelled through labelGenericCrop, as at 0b82d9b', (crops) => {
