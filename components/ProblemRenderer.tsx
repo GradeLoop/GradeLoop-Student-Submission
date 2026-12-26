@@ -2,6 +2,7 @@ import React from 'react';
 import { Problem, Subsection, SubmissionData, SubmissionType } from '../types';
 import SubmissionWidget, { type AnswerUpdate, type ImagesAdded } from './SubmissionWidget';
 import { maxCharactersOf } from '../services/gradeloopPackage';
+import { plural } from '../services/plural';
 import { LatexContent } from './KatexRenderer';
 
 interface ProblemRendererProps {
@@ -79,7 +80,7 @@ const ProblemRenderer: React.FC<ProblemRendererProps> = ({ problem, problemIndex
           {gradeLoop ? problem.name : <>Problem {problemIndex + 1}{problem.name ? `: ${problem.name}` : ''}</>}
         </h2>
         <span className="bg-blue-100 text-blue-800 text-xs font-medium px-2.5 py-0.5 rounded-full border border-blue-200">
-          {problemPoints} Points
+          {plural(problemPoints, 'Point')}
         </span>
       </div>
 
@@ -104,7 +105,7 @@ const ProblemRenderer: React.FC<ProblemRendererProps> = ({ problem, problemIndex
                   <div className="font-serif font-medium text-gray-900">
                     {!gradeLoop && <span className="mr-2 text-gray-500 font-sans text-sm uppercase tracking-wide">Part {String.fromCharCode(97 + sIdx)}</span>}
                     {sub.name && <span className="font-bold">{sub.name}</span>}
-                    <span className="ml-2 text-gray-400 text-sm font-sans">({sub.points} pts)</span>
+                    <span className="ml-2 text-gray-400 text-sm font-sans">({plural(sub.points, 'pt')})</span>
                   </div>
 
                   {sub.description && (

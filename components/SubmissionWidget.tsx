@@ -8,6 +8,7 @@ import { LatexContent } from './KatexRenderer';
 import { PDF_WORDING } from '../services/pdfIntake';
 import { prepareAnswerImage } from '../services/answerImage';
 import { countCharacters, countWords } from '../services/gradeloopPackage';
+import { plural } from '../services/plural';
 import { GRADELOOP_WORDING } from '../services/gradeloopWording';
 
 type Answer = SubmissionData['key'];
@@ -100,7 +101,7 @@ const SubmissionWidget: React.FC<SubmissionWidgetProps> = ({ type, id, maxImages
     };
     const work = queue.current.then(async (): Promise<ImagesAdded> => {
       if (held.current + files.length > maxImages) {
-        return refuse(`Maximum ${maxImages} images allowed for this problem.`);
+        return refuse(`Maximum ${plural(maxImages, 'image')} allowed for this problem.`);
       }
       const ready: string[] = [];
       const unreadable: string[] = [];
@@ -159,7 +160,7 @@ const SubmissionWidget: React.FC<SubmissionWidgetProps> = ({ type, id, maxImages
     setRefusal(null);
 
     if (currentImages.length + files.length > maxImages) {
-      alert(`Maximum ${maxImages} images allowed for this problem.`);
+      alert(`Maximum ${plural(maxImages, 'image')} allowed for this problem.`);
       return;
     }
 
@@ -336,7 +337,7 @@ const SubmissionWidget: React.FC<SubmissionWidgetProps> = ({ type, id, maxImages
             <Lightbulb className="w-3 h-3" />
             <span>Upload clear images - the PDF is laid out for grading.</span>
           </div>
-          <span>{images.length} / {maxImages} images uploaded</span>
+          <span>{images.length} / {plural(maxImages, 'image')} uploaded</span>
         </div>
       </div>
     );
@@ -445,7 +446,7 @@ const SubmissionWidget: React.FC<SubmissionWidgetProps> = ({ type, id, maxImages
               <Lightbulb className="w-3 h-3" />
               <span>Upload clear images — the PDF is laid out for grading.</span>
             </div>
-            <span>{images.length} / {maxImages} images uploaded</span>
+            <span>{images.length} / {plural(maxImages, 'image')} uploaded</span>
           </div>
         </div>
       </div>
@@ -458,7 +459,7 @@ const SubmissionWidget: React.FC<SubmissionWidgetProps> = ({ type, id, maxImages
     const aiText = data?.aiAnswer || '';
     const wordCount = aiText.trim() === '' ? 0 : aiText.trim().split(/\s+/).length;
 
-    const wordCountLabel = `${wordCount} words`;
+    const wordCountLabel = plural(wordCount, 'word');
 
     const isBinary = type === 'AI Graded: Binary';
     const placeholder = isBinary

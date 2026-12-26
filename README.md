@@ -315,7 +315,7 @@ instructor's and the institution's choice.
 | PDF generation fails | Refresh and try again. Everything needed is bundled; the app makes no network requests |
 | Lost work | Use "Save Backup" regularly; restore with "Load Work" |
 | Images too large | Files over 4 MB are rejected; compress or use JPG instead of PNG |
-| Word count displayed | Shows current word count as guidance — no minimum or maximum is enforced |
+| Word count displayed | Shows current word count as guidance — no minimum or maximum is enforced; Download lists the answers that are empty or short, and can go on |
 | Download says "One check before you download" | Tick the personal-information box below your answers, then press Download again. If you changed an answer after ticking it, it has unticked itself — look again and re-tick |
 
 ---

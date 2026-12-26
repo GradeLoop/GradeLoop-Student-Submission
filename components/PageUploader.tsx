@@ -10,6 +10,7 @@ import { GENERIC_WORDING } from '../services/genericWording';
 import { PDF_WORDING, isPdfFile, partitionByRegistration, renderedPageName } from '../services/pdfIntake';
 import { splitPdfFile } from '../services/pdfLoader';
 import { registerAndCropPage } from '../services/pageCrops';
+import { plural } from '../services/plural';
 
 interface PageUploaderProps {
   pages: PageRef[];
@@ -464,7 +465,7 @@ const PageUploader: React.FC<PageUploaderProps> = ({
         {/* --- Pages the assignment has that are not here yet --- */}
         {missingK.length > 0 && (
           <p className="text-sm text-blue-900 bg-blue-50 border border-blue-200 rounded-lg px-4 py-3">
-            This assignment has {declaredN} pages. You have not photographed{' '}
+            This assignment has {plural(declaredN, 'page')}. You have not photographed{' '}
             {missingK.length === 1 ? 'page' : 'pages'} {missingK.join(', ')} yet. If you left a page
             blank on purpose you can still submit.
           </p>

@@ -111,6 +111,8 @@ try {
   const pickPhotos = (files) => setFiles(`e => /heic/.test(e.accept)`, 0, files);
   const press = (label) => evaluate(`[...document.querySelectorAll('button')].find(e => e.innerText.trim() === '${label}' && e.offsetParent).click()`);
   const tick = () => evaluate(`(() => { const c = document.querySelector('input[type=checkbox]'); if (!c.checked) c.click(); })()`);
+  /** Answers the list of empty and short answers, if it is up. */
+  const anyway = () => evaluate(`document.querySelector('[data-unfinished-answers] button:last-of-type')?.click()`);
   const onPage = () => evaluate(`document.querySelectorAll('img[alt^="Uploaded"]').length`);
 
   await send('Page.enable'); await send('Runtime.enable'); await send('DOM.enable');
@@ -138,6 +140,7 @@ try {
   const saved = async (re, ms) => {
     const t0 = Date.now();
     while (Date.now() - t0 < ms) {
+      await anyway();
       const f = readdirSync(downloads).find(n => re.test(n));
       if (f) { await sleep(150); return readFileSync(join(downloads, f)); }
       if (await evaluate(`!!document.querySelector('[role=dialog]')`)) { await sleep(400); if (!readdirSync(downloads).some(n => re.test(n))) return null; }
@@ -186,6 +189,8 @@ try {
   report('B  photographs picked after Download was pressed, before the file was made', await many(RUNS, async () => {
     await evaluate('window.__slowServer = 1500');
     await press('Download submission');
+    await until(`!!document.querySelector('[data-unfinished-answers]')`, 3000);
+    await anyway();
     await sleep(100);
     await pickPhotos(PHOTOS);
     return bothOrNone();

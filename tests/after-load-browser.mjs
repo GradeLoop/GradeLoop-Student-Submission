@@ -119,6 +119,7 @@ const submission = async () => {
   await sleep(200);
   await press(/^\s*Download submission\s*$/);
   for (let i = 0; i < 225; i++) {
+    await evaluate(`document.querySelector('[data-unfinished-answers] button:last-of-type')?.click()`);
     const f = readdirSync(downloads).find(n => n.endsWith('.bsz'));
     if (f) { await sleep(300); return JSZip.loadAsync(readFileSync(join(downloads, f))); }
     await sleep(200);

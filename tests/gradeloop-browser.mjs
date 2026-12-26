@@ -46,6 +46,13 @@ if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 const put = (name, data) => { const p = join(work, name); writeFileSync(p, data); return p; };
 const PACKAGE = put('homework.json', JSON.stringify(packageFile()));
 const PACKAGE_COPY = put('homework (1).json', JSON.stringify(packageFile()));
+/** The case of the walk of 26 December 2026: four parts, the second asking for 50 words. */
+const WALK = put('walk.json', (() => {
+  const p = packageFile();
+  p.problems = [{ ...p.problems[0], subsections: ['a', 'b', 'c', 'd'].map((l, i) => ({
+    id: `q0${i}`, name: `1(${l})`, description: 'Invented.', points: i === 0 ? 1 : 3, submissionType: 'Text', ...(l === 'b' ? { minWords: 50 } : {}) })) }];
+  return JSON.stringify(p);
+})());
 const LATER = put('later.json', JSON.stringify({ ...packageFile(), format: 'gradeloop-student-package-2.0' }));
 const REPUBLISHED = put('republished.json', JSON.stringify({ ...packageFile(), assignment_fingerprint: 'e'.repeat(64) }));
 
@@ -180,9 +187,11 @@ const loadFresh = async (b) => {
   await b.waitFor(`document.querySelectorAll('textarea').length === 5`, 'the assignment');
 };
 const tick = (b) => b.evaluate(`(() => { const c = document.querySelector('input[type=checkbox]'); if (!c.checked) c.click(); })()`);
-const newFile = async (seen, ms, course = 'TEST6') => {
+const LIST = `document.querySelector('[data-unfinished-answers]')`;
+const newFile = async (seen, ms, course = 'TEST6', each = null) => {
   const t0 = Date.now();
   while (Date.now() - t0 < ms) {
+    if (each) await each();
     const f = readdirSync(downloads).find(n => !seen.has(n) && n.startsWith(`${course}_`) && /\.(json|zip|bsz)$/.test(n));
     if (f) return f;
     await sleep(200);
@@ -197,7 +206,8 @@ const download = async (b, ms = 45000, course = 'TEST6') => {
   await tick(b);
   await sleep(200);
   await click(b, /^\s*Download submission\s*$/);
-  return newFile(seen, ms, course);
+  // Most checks leave answers empty: "Download anyway" answers the list of them.
+  return newFile(seen, ms, course, () => b.evaluate(`${LIST}?.querySelector('button:last-of-type').click()`));
 };
 const openArchive = (name) => JSZip.loadAsync(readFileSync(join(downloads, name)));
 /** The colour in a corner of a JPEG entry, where the plot has nothing drawn. */
@@ -405,6 +415,71 @@ try {
     await b.shot('after_download');
 
     // =====================================================
+    console.log('  answers empty or short when Download is pressed');
+    await b.evaluate(`localStorage.clear()`);
+    await b.open();
+    await loader(b, WALK);
+    await b.waitFor(`document.querySelectorAll('textarea').length === 4`, 'the walk\'s homework');
+    await type(b, 0, 'Invented answer.');
+    await type(b, 1, 'three words only');
+    await type(b, 2, 'Invented answer.');
+    await tick(b);
+    await sleep(300);
+    const press = () => click(b, /^\s*Download submission\s*$/);
+    const files = () => readdirSync(downloads).filter(n => /\.bsz$/.test(n));
+    for (const n of files()) rmSync(join(downloads, n));
+    await press();
+    await b.until(`!!${LIST}`, 5000);
+    check('the list names the short answer and the empty one, and nothing else',
+      await b.evaluate(`JSON.stringify([...(${LIST}?.querySelectorAll('li') ?? [])].map(e => e.innerText))`) === JSON.stringify(['1(b) has 3 of 50 words.', '1(d) is empty.']));
+    check('"Go back and finish" is red, "Download anyway" is plain, and the list has the focus', await b.evaluate(`(() => { const [x, y] = ${LIST}.querySelectorAll('button'); const rgb = (e) => getComputedStyle(e).backgroundColor;
+      const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); const px = (e) => { c.fillStyle = rgb(e); c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data]; };
+      const [r, g] = px(x), white = px(y); return x.innerText.trim() === 'Go back and finish' && y.innerText.trim() === 'Download anyway' && r > 180 && g < 80 && white.slice(0, 3).every(v => v === 255) && document.activeElement.id === 'unfinished-answers'; })()`));
+    await b.shot('unfinished_list');
+    await sleep(1500);
+    check('nothing is saved while it is up', files().length === 0);
+    await b.evaluate(`${LIST}.querySelector('button').click()`);
+    await sleep(1500);
+    check('"Go back and finish": no file, and every answer is still there', files().length === 0 && !await b.evaluate(`!!${LIST}`) && await typed(b, 1) === 'three words only');
+    await press();
+    await b.until(`!!${LIST}`, 5000);
+    await b.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await sleep(1000);
+    check('Escape goes back too, and downloads nothing', files().length === 0 && !await b.evaluate(`!!${LIST}`));
+    await click(b, /^\s*Preview\s*$/);
+    await sleep(300);
+    await press();
+    await b.until(`!!${LIST}`, 5000);
+    await b.evaluate(`${LIST}.querySelector('button').click()`);
+    check('from the preview it goes back to where answers are typed', await b.until(`[...document.querySelectorAll('textarea')].some(t => t.offsetParent)`, 3000));
+    await press();
+    await b.until(`!!${LIST}`, 5000);
+    await b.evaluate(`${LIST}.querySelector('button:last-of-type').click()`);
+    const anyway = await newFile(new Set(readdirSync(downloads)), 45000);
+    check('"Download anyway" saves the .bsz', /\.bsz$/.test(anyway ?? ''), String(anyway));
+    if (anyway) {
+      const p = JSON.parse(await (await openArchive(anyway)).file(anyway.replace(/\.bsz$/, '.json')).async('string'));
+      check('with the short answer as typed and the empty one as null', p.submission_data.q01.answer === 'three words only' && p.submission_data.q03.answer === null, JSON.stringify(p.submission_data));
+    }
+    await type(b, 1, 'word '.repeat(50));
+    await type(b, 3, 'Invented answer.');
+    await sleep(200);
+    await tick(b);
+    for (const n of files()) rmSync(join(downloads, n));
+    await sleep(300);
+    await press();
+    check('with every answer finished no list is shown and the file is saved', await newFile(new Set(readdirSync(downloads)), 45000) !== null && !await b.evaluate(`!!${LIST}`));
+
+    // =====================================================
+    console.log('  the sidebar');
+    const side = (await b.evaluate(`document.querySelector('h1').closest('.bg-slate-900').innerText`)).replace(/\s+/g, ' ');
+    check('counts are singular for one: "1 problem"', /\b1 problem\b(?!s)/.test(side) && /\b10 pts\b/.test(side) && await b.evaluate(`document.getElementById('main-scroll').innerText.includes('(1 pt)')`), side);
+    check('Change is a full-size button; Save Backup is on the page once', await b.evaluate(`(() => { const all = [...document.querySelectorAll('button')].filter(e => e.offsetParent); const c = all.find(e => /^\\s*Change\\s*$/.test(e.innerText)).getBoundingClientRect();
+      return c.height >= 44 && c.width > 150 && all.filter(e => /Save Backup/.test(e.innerText)).length === 1; })()`));
+    check('Clear All Data is the last control of the sidebar', await b.evaluate(`/Clear All Data/.test([...document.querySelector('h1').closest('.bg-slate-900').querySelectorAll('button')].filter(e => e.offsetParent).at(-1).innerText)`));
+    await b.shot('sidebar_after');
+
+    // =====================================================
     console.log('  an app\'s built-in browser');
     const NOTICE = `[...document.querySelectorAll('#main-scroll [role=status]')].find(e => /built-in browser/.test(e.innerText))`;
     await loadFresh(b);
@@ -494,6 +569,14 @@ try {
     await b.waitFor(`!!${PANEL}`, 'the question');
     check('the question and both choices fit the screen', await b.evaluate(`[...${PANEL}.querySelectorAll('h2, button')].every(e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth; })`));
     await b.shot('phone_question');
+    await panelButton(b, 1);
+    await sleep(400);
+    await tick(b);
+    await sleep(200);
+    await click(b, /^\s*Download submission\s*$/);
+    await b.until(`!!${LIST}`, 5000);
+    check('the list of six answers and both choices fit a phone', await b.evaluate(`${LIST}.querySelectorAll('li').length === 6 && [...${LIST}.querySelectorAll('li, button')].every(e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth; })`));
+    await b.shot('phone_unfinished_list');
     check('no confirm dialog was used, but for Clear All Data and a backup with no assignment', !b.dialogs.some(d => d.startsWith('confirm') && !/clear all work|Really delete everything|haven't loaded an assignment/.test(d)), b.dialogs.join(' | '));
   }
 } catch (err) {

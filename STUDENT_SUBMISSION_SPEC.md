@@ -209,6 +209,11 @@ all, permanently, with the only on-screen text telling them to try again.
 The gate reports missing parts. Unlabelled pages, repeated parts and blank-looking pages
 are reported earlier, on the page review screen, in `components/GenericPageReview.tsx`.
 
+An electronic assignment has a list of its own: every answer that is empty, and every answer
+under the number of words asked for beside it. `services/unfinished.ts` makes it and
+`components/UnfinishedAnswers.tsx` shows it when Download is pressed, before anything is built.
+It informs and never blocks, by the same rule.
+
 ### 8b. The fitting gate
 
 A second gate, added 20 October 2026 for work item W3 task 2, on the generic answer sheet

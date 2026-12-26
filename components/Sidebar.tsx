@@ -1,8 +1,9 @@
 import React, { useRef, useState } from 'react';
-import { Upload, FileJson, Save, RefreshCw, Trash2, ArrowLeft, Sparkles, HelpCircle } from 'lucide-react';
+import { Upload, FileJson, RefreshCw, Trash2, ArrowLeft, Sparkles, HelpCircle } from 'lucide-react';
 import { AppState } from '../types';
 import { VERSION } from '../constants';
 import { isGradeLoop } from '../services/gradeloopPackage';
+import { plural } from '../services/plural';
 import { LaTeXCheatsheet } from './LaTeXCheatsheet';
 
 interface SidebarProps {
@@ -10,7 +11,6 @@ interface SidebarProps {
   onLoadAssignment: (file: File) => void | Promise<void>;
   onLoadDemo: () => void;
   onLoadWork: (file: File) => void;
-  onExportWork: () => void;
   onClearWork: () => void;
   onToggleView: () => void;
   onDownloadForGradescope: () => void;
@@ -22,7 +22,6 @@ const Sidebar: React.FC<SidebarProps> = ({
   onLoadAssignment,
   onLoadDemo,
   onLoadWork,
-  onExportWork,
   onClearWork,
   onToggleView,
   onDownloadForGradescope,
@@ -126,16 +125,18 @@ const Sidebar: React.FC<SidebarProps> = ({
             </div>
           ) : (
              <div className="bg-slate-800 rounded-lg p-4 border border-slate-700 shadow-sm">
-              <div className="flex justify-between items-start mb-2">
-                 <span className="bg-green-900 text-green-300 text-[10px] px-2 py-0.5 rounded border border-green-800">Loaded</span>
-                 <button onClick={handleAssignmentClick} className="text-xs text-blue-400 hover:text-blue-300 hover:underline">Change</button>
-              </div>
               <h4 className="font-bold text-white text-sm mb-1">{state.assignment.courseCode}</h4>
               <p className="text-xs text-slate-300 line-clamp-2">{state.assignment.title}</p>
               <div className="mt-3 pt-3 border-t border-slate-700 text-xs flex justify-between text-slate-400">
-                 <span>{state.assignment.problems.length} Problems</span>
-                 <span>{state.assignment.problems.reduce((sum, p) => sum + p.subsections.reduce((s, sub) => s + sub.points, 0), 0)} Pts</span>
+                 <span>{plural(state.assignment.problems.length, 'problem')}</span>
+                 <span>{plural(state.assignment.problems.reduce((sum, p) => sum + p.subsections.reduce((s, sub) => s + sub.points, 0), 0), 'pt')}</span>
               </div>
+              <button
+                onClick={handleAssignmentClick}
+                className="mt-3 w-full min-h-[44px] flex items-center justify-center gap-2 bg-slate-700 hover:bg-slate-600 rounded-lg border border-slate-500 text-sm font-medium text-white transition-colors"
+              >
+                <Upload className="w-4 h-4" /> Change
+              </button>
              </div>
           )}
           {/* The student is given a zip — the `student/` folder of the
@@ -147,19 +148,11 @@ const Sidebar: React.FC<SidebarProps> = ({
         {/* Actions */}
         <div className="space-y-4">
            <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest">Data Management</h3>
-           <div className="grid grid-cols-2 gap-2">
-             <button onClick={onExportWork} disabled={!state.assignment} className="flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-700 p-2 rounded border border-slate-700 text-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-slate-200">
-                <Save className="w-4 h-4" /> Save Backup
-             </button>
-             <button onClick={handleWorkClick} className="flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-700 p-2 rounded border border-slate-700 text-xs transition-colors text-slate-200">
-                <FileJson className="w-4 h-4" /> Load Work
-             </button>
-           </div>
-           <input type="file" ref={workInputRef} onClick={(e) => emptyFirst(e.currentTarget)} onChange={(e) => pick(e.target, onLoadWork)} accept=".json" className="hidden" />
-           
-           <button onClick={onClearWork} className="w-full flex items-center justify-center gap-2 text-red-400 hover:bg-red-950/30 hover:text-red-300 p-2 rounded border border-transparent hover:border-red-900 transition-colors text-xs">
-              <Trash2 className="w-4 h-4" /> Clear All Data
+           {/* Save Backup is in the bar at the bottom of the page, and only there. */}
+           <button onClick={handleWorkClick} className="w-full flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-700 p-2 rounded border border-slate-700 text-xs transition-colors text-slate-200">
+              <FileJson className="w-4 h-4" /> Load Work
            </button>
+           <input type="file" ref={workInputRef} onClick={(e) => emptyFirst(e.currentTarget)} onChange={(e) => pick(e.target, onLoadWork)} accept=".json" className="hidden" />
         </div>
 
         {/* LaTeX Equation Help */}
@@ -191,6 +184,13 @@ const Sidebar: React.FC<SidebarProps> = ({
             </button>
           </div>
         )}
+
+        {/* Last, and by itself: it erases everything. */}
+        <div className="pt-4 border-t border-slate-700">
+           <button onClick={onClearWork} className="w-full flex items-center justify-center gap-2 text-red-400 hover:bg-red-950/30 hover:text-red-300 p-2 rounded border border-transparent hover:border-red-900 transition-colors text-xs">
+              <Trash2 className="w-4 h-4" /> Clear All Data
+           </button>
+        </div>
       </div>
 
       {/* Footer Status */}

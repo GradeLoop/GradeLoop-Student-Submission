@@ -22,6 +22,8 @@ import { AlertTriangle, Download, ChevronLeft, Info, X, Monitor, Smartphone, Sav
 import { isEncoded, decryptJson } from './cryptoService';
 import { BundleError, chooseLayoutSource, loadAssignmentBundle } from './services/assignmentBundle';
 import CompletenessGate from './components/CompletenessGate';
+import UnfinishedAnswers from './components/UnfinishedAnswers';
+import { unfinishedAnswers } from './services/unfinished';
 import FitGate from './components/FitGate';
 import PersonalInfoConfirmation, { PERSONAL_INFO_ANCHOR_ID } from './components/PersonalInfoConfirmation';
 import PersonalInfoRequired from './components/PersonalInfoRequired';
@@ -130,6 +132,8 @@ const cropFileName = (regionId: string): string =>
  * of this in September; see `runSubmissionDownload`.
  */
 interface DownloadAcks {
+  /** Answers the list of empty and short answers on an electronic assignment. */
+  unfinished: boolean;
   /** Answers the completeness gate: hand in what is there, missing parts and all. */
   shortfall: boolean;
   /** Answers the fit gate: accept pages made smaller to fit their allotment. */
@@ -139,7 +143,7 @@ interface DownloadAcks {
 const AUTOSAVE_FAILED =
   'Auto-save failed — this browser is out of storage. Use "Save Backup" to keep your work.';
 
-const NO_ACKS: DownloadAcks = { shortfall: false, fit: false };
+const NO_ACKS: DownloadAcks = { unfinished: false, shortfall: false, fit: false };
 
 const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
   const [state, setState] = useState<AppState>({
@@ -174,6 +178,8 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
    * silence for a student declining to submit. See `CompletenessGate`.
    */
   const [shortfallGate, setShortfallGate] = useState<CompletenessNotice | null>(null);
+  /** Electronic: the empty and short answers, shown and not yet answered, or null. */
+  const [unfinished, setUnfinished] = useState<string[] | null>(null);
   /**
    * The fitting the student has been shown but not yet answered, or null. The
    * same in-the-page reasoning as the shortfall above; see `FitGate`.
@@ -1428,6 +1434,15 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
       return;
     }
 
+    // Every empty or short answer, once, before the student waits for a build.
+    // GUARD DIRECTION: constructive, informs and never refuses.
+    const lines = unfinishedAnswers(state.assignment, state.submissionData);
+    if (lines.length > 0 && !ack.unfinished) {
+      setGateAcks(ack);
+      setUnfinished(lines);
+      return;
+    }
+
     setPdfProgress({ active: true, phase: 'pdf', current: 0, total: 0 });
     setStatusMessage("Generating submission package...");
 
@@ -1671,6 +1686,20 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
     setTimeout(() => setStatusMessage(''), 8000);
   };
 
+  const handleDownloadUnfinished = (): void => {
+    const next = { ...gateAcks, unfinished: true };
+    setUnfinished(null);
+    setGateAcks(next);
+    void runSubmissionDownload(next);
+  };
+
+  /** To the answers, also from the preview, where nothing can be typed. */
+  const handleGoBackToFinish = (): void => {
+    setUnfinished(null);
+    setState(s => (s.viewMode === 'edit' ? s : { ...s, viewMode: 'edit' }));
+    handleGoBackToAnswers();
+  };
+
   /**
    * The student accepted the fitting. Rebuilt rather than held, for the reason
    * above: the plan the warning was computed from is the plan of a document that
@@ -1730,6 +1759,11 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
           onDownloadAnyway={handleDownloadAnyway}
           onGoBack={handleGoBackToAnswers}
         />
+      )}
+
+      {/* Electronic: answers empty, or short of the words asked for. */}
+      {unfinished && (
+        <UnfinishedAnswers lines={unfinished} onGoBack={handleGoBackToFinish} onDownloadAnyway={handleDownloadUnfinished} />
       )}
 
       {/* The fitting gate. In the page, never a dialog — see the component. */}
@@ -1877,7 +1911,6 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
         onLoadAssignment={handleLoadAssignment}
         onLoadDemo={handleLoadDemo}
         onLoadWork={handleLoadWork}
-        onExportWork={handleExportWork}
         onClearWork={handleClearWork}
         onToggleView={() => setState(s => ({ ...s, viewMode: s.viewMode === 'edit' ? 'print' : 'edit' }))}
         onDownloadForGradescope={handleDownloadForGradescope}
