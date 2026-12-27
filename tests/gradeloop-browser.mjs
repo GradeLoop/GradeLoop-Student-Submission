@@ -19,6 +19,7 @@
 // Every image and answer is invented here; nothing is written to the repository.
 // =====================================================
 
+import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -406,6 +407,9 @@ try {
         && Object.keys(p.submission_data).join() === 'q00,q01,q02,q03,q04,q05', JSON.stringify(p).slice(0, 300));
       check('both photographs and the text typed meanwhile are in it', p.submission_data.q02.images_submitted === 2
         && p.submission_data.q02.answer === 'typed while the photographs were prepared', JSON.stringify(p.submission_data.q02));
+      check('each typed answer has its fingerprint in the file', (() => { const typed = Object.entries(p.submission_data).filter(([, d]) => d.answer !== null);
+        return typed.length > 0 && JSON.stringify(Object.entries(p.files).filter(([k]) => k.endsWith('.answer'))) === JSON.stringify(typed.map(([u, d]) => [`${u}.answer`, createHash('sha256').update(d.answer, 'utf8').digest('hex')])); })(), JSON.stringify(p.files));
+      check('the app finds its own file complete', await b.until(`document.body.innerText.includes('Your submission file is complete.')`, 5000));
       check('entries: payload, PDF, images from 1', Object.keys(z.files).join() === `${stem}.json,${stem}.pdf,q02_image_1.jpg,q02_image_2.jpg`, Object.keys(z.files).join());
       const img = await loadImage(await z.file('q02_image_1.jpg').async('nodebuffer'));
       check('a photograph is handed in at 1920 pixels', img.width === 1920 && img.height === 1440, `${img.width} by ${img.height}`);

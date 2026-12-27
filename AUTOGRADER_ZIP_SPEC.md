@@ -1031,6 +1031,7 @@ differences and no others:
 | Keys of `submission_data` | by position, `p0s0` | the package's unit ids, `q00`, every unit present |
 | An answer with nothing in it | `null` or `""` | `null`, also when it holds only spaces or line breaks |
 | Image entries | `p0s0_image_0.jpg`, from 0 | `q00_image_1.jpg`, from 1 |
+| `files` | one key for each archive entry except the payload | the same, and one key for each typed answer: `q00.answer` |
 | Length of a typed answer | no limit | at most the unit's `max_characters`, 4,000 when the package has none |
 
 **`format` tells the two apart.** A payload without it is v7.4 or earlier.
@@ -1041,6 +1042,13 @@ The payload's keys are a closed list, in this order: `format`,
 `personal_info_wording`, `app_version`, `files`. Each unit has exactly
 `answer` and `images_submitted`.
 
+- **A typed answer's fingerprint** is the SHA-256, in 64 lowercase hex, of the
+  UTF-8 bytes of `submission_data.q00.answer`: the string itself, not its JSON
+  form, with nothing trimmed or normalized. A `null` answer has none, and no
+  archive entry has such a name. A file made by an earlier build of the app has
+  no such keys. A mismatch means the answer was changed after the app made the
+  file. **It is not a signature:** someone who also rebuilds this list is not
+  detected.
 - **Length** is counted in Unicode characters, with a line break as one. The app
   refuses to build a file with an answer over its limit and never shortens one.
 - **Images** are JPEGs, at most 1920 pixels on the long side, on white, redrawn

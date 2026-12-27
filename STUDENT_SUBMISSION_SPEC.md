@@ -307,7 +307,8 @@ deployed**, so the build students are using today writes every key above except 
 The payload cannot fingerprint itself, so what the relay checks is that every file it
 extracts matches what the app recorded. Base64 entries are decoded before hashing, because
 the relay recomputes from the file it extracts, and the payload is written after the other
-entries, since its own bytes cannot exist until theirs do.
+entries, since its own bytes cannot exist until theirs do. In a GradeLoop submission `files` also has
+one key for each typed answer; see `AUTOGRADER_ZIP_SPEC.md` section 12.
 
 Compression is DEFLATE level 6, named in `SUBMISSION_ZIP_OPTIONS` so that the app and any
 test harness produce the same archive rather than differing by a default.

@@ -45,7 +45,7 @@ import {
 } from './personalInfo';
 import { CROP_FLAG_UNLABELLED, inkBoxJson, isGenericSheet, resolveGenericCrops } from './genericSheet';
 import {
-  GRADELOOP_SUBMISSION_FORMAT, answerOrNull, answersTooLong, isGradeLoop, isJpegDataUri,
+  GRADELOOP_SUBMISSION_FORMAT, answerFileKey, answerOrNull, answersTooLong, isGradeLoop, isJpegDataUri,
 } from './gradeloopPackage';
 
 /**
@@ -537,6 +537,24 @@ const fileFingerprints = async (
   return files;
 };
 
+/**
+ * GradeLoop only: one entry for each typed answer, over the UTF-8 bytes of the
+ * string exactly as the payload holds it.
+ *
+ * It finds an answer changed after the file was made. It proves nothing about
+ * who changed it: whoever rewrites the answer can rewrite this list too.
+ */
+const answerFingerprints = async (
+  submissionJson: Record<string, unknown>,
+): Promise<Record<string, string>> => {
+  const data = submissionJson.submission_data as Record<string, { answer: string | null }>;
+  const files: Record<string, string> = {};
+  for (const [unitId, { answer }] of Object.entries(data)) {
+    if (answer !== null) files[answerFileKey(unitId)] = await sha256Hex(new TextEncoder().encode(answer));
+  }
+  return files;
+};
+
 export const buildSubmissionPackage = async (
   sources: SubmissionSources, assets: PackageAssets,
 ): Promise<BuiltPackage> => {
@@ -713,7 +731,10 @@ export const buildSubmissionPackage = async (
   // The payload is written after every other entry is known, because it carries
   // their fingerprints. The archive is unchanged in order: `add` still records
   // the JSON first, this is simply the first point at which its bytes exist.
-  submissionJson.files = await fileFingerprints(rest);
+  submissionJson.files = {
+    ...await fileFingerprints(rest),
+    ...(gradeLoop ? await answerFingerprints(submissionJson) : {}),
+  };
 
   add(`${baseName}.json`, serialiseSubmissionJson(submissionJson));
 

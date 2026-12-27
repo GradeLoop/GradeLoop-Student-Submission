@@ -196,6 +196,12 @@ export const countWords = (answer: string): number => {
 export const answerOrNull = (answer: string | undefined): string | null =>
   answer === undefined || answer.trim() === '' ? null : answer;
 
+/**
+ * The name a typed answer's fingerprint has in the submission's `files` list.
+ * No archive entry ends in `.answer`.
+ */
+export const answerFileKey = (unitId: string): string => `${unitId}.answer`;
+
 export const maxCharactersOf = (sub: GradeLoopSubsection): number =>
   sub.max_characters ?? DEFAULT_MAX_CHARACTERS;
 

@@ -204,10 +204,41 @@ await check('the golden .bsz: the same entries in the same order, the same bytes
 });
 await check('the golden .bsz: every hash in `files` is right, and every other entry has one', async () => {
   const p = JSON.parse(await golden.file(`${built.baseName}.json`).async('string'));
-  same(Object.keys(p.files).sort(), Object.keys(golden.files).filter(n => !n.endsWith('.json')).sort(), 'names');
-  for (const [n, h] of Object.entries(p.files)) {
+  same(Object.keys(p.files), [...Object.keys(golden.files).filter(n => !n.endsWith('.json')), 'q00.answer', 'q01.answer', 'q02.answer'], 'names');
+  for (const [n, h] of Object.entries(p.files).filter(([k]) => !k.endsWith('.answer'))) {
     same(createHash('sha256').update(await golden.file(n).async('nodebuffer')).digest('hex'), h, n);
   }
+});
+const sha = (t) => createHash('sha256').update(Buffer.from(t, 'utf8')).digest('hex');
+await check('each typed answer has its SHA-256 in `files`, over its exact text; an empty one and a picture have none', () => {
+  const typed = Object.entries(payload.submission_data).filter(([, d]) => d.answer !== null);
+  same(typed.map(([u]) => u), ['q00', 'q01', 'q02'], 'typed answers');
+  same(Object.entries(payload.files).filter(([k]) => k.endsWith('.answer')), typed.map(([u, d]) => [`${u}.answer`, sha(d.answer)]), 'fingerprints');
+});
+await check('the text is not trimmed, normalized or escaped before it is hashed, and GradeLoop\'s own example agrees', async () => {
+  const of = async (t) => (await buildFor(sources(assignment, { p0_s0: { textAnswer: t } }))).submissionJson.files['q00.answer'];
+  same(await of('5∠ 30°\n'), '0d61c7a7b67ef5d6cdec17efa182b7fc87327e5686c815fd34540d17a3b6773b', 'the example');
+  for (const t of ['  x  ', 'a\r\nb', 'e\u0301', 'é', '"\\$x$', '😀']) same(await of(t), sha(t), JSON.stringify(t));
+});
+await check('an Assignment Maker file\'s list still names its archive entries only', async () => {
+  const b = await pkg.buildSubmissionPackage(confirmed(fallSources()), fallAssets());
+  assert(Object.values(b.submissionJson.submission_data).some(d => d.answer), 'no typed answer to test with');
+  same(Object.keys(b.submissionJson.files).sort(), b.entries.filter(n => !n.endsWith('.json')).sort(), 'names');
+});
+await check('the app\'s own reading finds a typed answer that was changed, added or taken out', async () => {
+  const after = async (change) => {
+    const zip = await JSZip.loadAsync(readFileSync(GOLDEN_BSZ_PATH));
+    const name = `${built.baseName}.json`;
+    const p = JSON.parse(await zip.file(name).async('string'));
+    change(p);
+    zip.file(name, JSON.stringify(p));
+    return (await self.checkBuiltSuitcase(await zip.generateAsync({ type: 'uint8array' }), false)).problems;
+  };
+  const W = self.SELF_CHECK_WORDING;
+  same(await after(() => {}), [], 'untouched');
+  same(await after(p => { p.submission_data.q00.answer += ' '; }), [W.fileChanged('q00.answer')], 'changed');
+  same(await after(p => { p.submission_data.q05.answer = 'new'; }), [W.fileUnlisted('q05.answer')], 'added');
+  same(await after(p => { p.submission_data.q01.answer = null; }), [W.fileMissing('q01.answer')], 'taken out');
 });
 await check('an image that did not come back as a JPEG gives no file at all', async () => {
   for (const bad of ['data:,', 'data:image/png;base64,iVBORw0KGgo=', 'data:image/jpeg;base64,iVBORw0KGgo=']) {

@@ -25,6 +25,7 @@
  */
 
 import JSZip from 'jszip';
+import { GRADELOOP_SUBMISSION_FORMAT, answerFileKey } from './gradeloopPackage';
 
 export const SELF_CHECK_WORDING = {
   completeWithPages: (n: number): string => `Your submission file is complete: ${n} pages.`,
@@ -111,17 +112,25 @@ export const checkBuiltSuitcase = async (
   catch { return { ok: false, pages: null, problems: [W.noPayload] }; }
 
   // The `files` map: present, and naming exactly the archive minus the payload,
-  // each with the SHA-256 of the bytes actually in it.
+  // each with the SHA-256 of the bytes actually in it. A GradeLoop file's list
+  // also names each typed answer, whose bytes are in the payload.
   const files = payload.files as Record<string, unknown> | undefined;
   if (!files || typeof files !== 'object') {
     problems.push(W.noFilesMap);
   } else {
     const others = names.filter(n => n !== payloadName);
+    const typed = new Map<string, Uint8Array>();
+    if (payload.format === GRADELOOP_SUBMISSION_FORMAT) {
+      const data = (payload.submission_data ?? {}) as Record<string, { answer?: unknown }>;
+      for (const [unit, d] of Object.entries(data)) {
+        if (typeof d?.answer === 'string') typed.set(answerFileKey(unit), new TextEncoder().encode(d.answer));
+      }
+      others.push(...typed.keys());
+    }
     for (const n of others) if (!(n in files)) problems.push(W.fileUnlisted(n));
     for (const n of Object.keys(files)) {
-      const entry = zip.file(n);
-      if (!entry) { problems.push(W.fileMissing(n)); continue; }
-      const bytes = await entry.async('uint8array');
+      const bytes = typed.get(n) ?? await zip.file(n)?.async('uint8array');
+      if (!bytes) { problems.push(W.fileMissing(n)); continue; }
       const sum = hex(await crypto.subtle.digest('SHA-256', bytes));
       if (sum !== files[n]) problems.push(W.fileChanged(n));
     }
