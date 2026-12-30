@@ -85,7 +85,10 @@ const withThePage = () => ({
   },
 });
 
-const BASE = '/GradeBridge-Student-Submission/';
+// The site's path. The student site is always this one. A test build for a second address (the
+// GBGEN2 phone run, 30 Dec 2026) sets APP_BASE, so every asset, the HEIC decoder's included, is
+// found there too; nothing else reads it.
+const BASE = process.env.APP_BASE ?? '/GradeBridge-Student-Submission/';
 
 export default defineConfig(() => {
     const version = appVersion();
