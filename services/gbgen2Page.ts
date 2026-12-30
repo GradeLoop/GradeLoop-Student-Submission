@@ -204,7 +204,7 @@ const drawMarks = (doc: jsPDF) => {
   doc.setFillColor(0, 0, 0);
 };
 
-const text = (
+export const gbgen2Text = (
   doc: jsPDF, s: string, x: number, y: number, pt: number, bold: boolean,
   boxes: TextBox[], what: string, align: 'left' | 'right' | 'centre' = 'left',
 ) => {
@@ -236,15 +236,16 @@ const drawBox = (doc: jsPDF) => {
   doc.setDrawColor(0);
 };
 
-const drawSide = (doc: jsPDF, boxes: TextBox[]) => {
+/** Draws one side of the page into `doc`'s current page; the fonts must already be added. */
+export const drawGbgen2Side = (doc: jsPDF, boxes: TextBox[]) => {
   drawMarks(doc);
   const L = GBGEN2_TEXT_LAYOUT;
-  text(doc, GBGEN2_HEADER_TEXT, L.header.x, L.header.y, L.header.pt, L.header.bold, boxes, 'header');
-  text(doc, GBGEN2_FIELDS_TEXT, L.fields.x, L.fields.y, L.fields.pt, L.fields.bold, boxes, 'fields line');
-  text(doc, GBGEN2_IDENTITY_TEXT, L.identity.x, L.identity.y, L.identity.pt, L.identity.bold, boxes, 'identity line');
-  text(doc, GBGEN2_PENCIL_TEXT, L.pencil.x, L.pencil.y, L.pencil.pt, L.pencil.bold, boxes, 'pencil line');
-  text(doc, GBGEN2_PRINTING_TEXT, L.printing.x, L.printing.y, L.printing.pt, L.printing.bold, boxes, 'printing line');
-  text(doc, GBGEN2_UNDER_BOX_TEXT, L.underBox.xCentre, L.underBox.y, L.underBox.pt, L.underBox.bold, boxes, 'under-box line', 'centre');
+  gbgen2Text(doc, GBGEN2_HEADER_TEXT, L.header.x, L.header.y, L.header.pt, L.header.bold, boxes, 'header');
+  gbgen2Text(doc, GBGEN2_FIELDS_TEXT, L.fields.x, L.fields.y, L.fields.pt, L.fields.bold, boxes, 'fields line');
+  gbgen2Text(doc, GBGEN2_IDENTITY_TEXT, L.identity.x, L.identity.y, L.identity.pt, L.identity.bold, boxes, 'identity line');
+  gbgen2Text(doc, GBGEN2_PENCIL_TEXT, L.pencil.x, L.pencil.y, L.pencil.pt, L.pencil.bold, boxes, 'pencil line');
+  gbgen2Text(doc, GBGEN2_PRINTING_TEXT, L.printing.x, L.printing.y, L.printing.pt, L.printing.bold, boxes, 'printing line');
+  gbgen2Text(doc, GBGEN2_UNDER_BOX_TEXT, L.underBox.xCentre, L.underBox.y, L.underBox.pt, L.underBox.bold, boxes, 'under-box line', 'centre');
   drawBox(doc);
 };
 
@@ -253,6 +254,14 @@ export interface GeneratedGbgen2 {
   layoutId: string;
   textBoxes: TextBox[];
 }
+
+/** Puts the two font files inside `doc` (R6). */
+export const addGbgen2Fonts = (doc: jsPDF, fonts: Gbgen2Fonts) => {
+  doc.addFileToVFS(GBGEN2_FONT_FILES.regular, fonts.regular);
+  doc.addFont(GBGEN2_FONT_FILES.regular, GBGEN2_FONT_NAME, 'normal');
+  doc.addFileToVFS(GBGEN2_FONT_FILES.bold, fonts.bold);
+  doc.addFont(GBGEN2_FONT_FILES.bold, GBGEN2_FONT_NAME, 'bold');
+};
 
 /**
  * Draws the page as a PDF of two identical sides. **Throws** rather than return a page whose text
@@ -268,17 +277,14 @@ export const generateGbgen2 = async (fonts: Gbgen2Fonts): Promise<GeneratedGbgen
   doc.setCreationDate(GBGEN2_PDF_DATE);
   doc.setFileId(GBGEN2_PDF_FILE_ID);
   doc.setProperties({ title: `GradeBridge answer page ${GBGEN2_TEMPLATE_ID}` });
-  doc.addFileToVFS(GBGEN2_FONT_FILES.regular, fonts.regular);
-  doc.addFont(GBGEN2_FONT_FILES.regular, GBGEN2_FONT_NAME, 'normal');
-  doc.addFileToVFS(GBGEN2_FONT_FILES.bold, fonts.bold);
-  doc.addFont(GBGEN2_FONT_FILES.bold, GBGEN2_FONT_NAME, 'bold');
+  addGbgen2Fonts(doc, fonts);
   const reset = () => { doc.setLineWidth(GBGEN2_BORDER_MM); doc.setDrawColor(0); };
   reset();
   const boxes: TextBox[] = [];
   for (let side = 1; side <= GBGEN2_PDF_PAGES; side++) {
     doc.addPage([PAGE_W_MM, PAGE_H_MM], 'portrait');
     const sideBoxes: TextBox[] = [];
-    drawSide(doc, sideBoxes);
+    drawGbgen2Side(doc, sideBoxes);
     if (side === 1) boxes.push(...sideBoxes);
     reset();
   }
