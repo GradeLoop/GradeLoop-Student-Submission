@@ -13,7 +13,7 @@ export const PrivacyNotice: React.FC<PrivacyNoticeProps> = ({ onAccept }) => {
           <div className="flex items-center gap-3">
             <ShieldCheck className="w-8 h-8" />
             <div>
-              <h2 className="text-2xl font-bold">Welcome to GradeBridge Student Submission</h2>
+              <h2 className="text-2xl font-bold">Welcome to the GradeLoop Student Submission app</h2>
               <p className="text-blue-200 text-sm mt-1">Privacy & Data Notice</p>
             </div>
           </div>

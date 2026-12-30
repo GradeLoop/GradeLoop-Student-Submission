@@ -66,8 +66,8 @@ const Sidebar: React.FC<SidebarProps> = ({
       <div className="p-6 border-b border-slate-700 bg-slate-950">
         <div className="flex items-center gap-3 mb-2">
           <div>
-            <h1 className="text-lg font-bold text-white"><span className="text-[#00A4E4]">B</span>ridgeSuite</h1>
-            <div className="text-xs text-slate-400">Student Submission</div>
+            <h1 className="text-lg font-bold text-white">GradeLoop</h1>
+            <div className="text-xs text-slate-400">Student Submission app</div>
           </div>
         </div>
         <div className="text-[10px] text-slate-600 mt-1 font-mono">{VERSION}</div>
