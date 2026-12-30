@@ -17,11 +17,17 @@
  * - **The line under the box** (P7): "Write inside the box. Only what is inside the box is submitted."
  *   (André Knoesen, 11 Nov 2026, 15:54). It replaces GBGEN1's "Write only inside the box. ... Start
  *   each problem on a new page.", whose last sentence E187 and E194 overtook.
- * - **"This side up"** beside the fields line (P3), for the person holding the sheet.
+ * - **No "This side up"** (André Knoesen, 30 Dec 2026, 09:28: with all the writing, which way is up
+ *   is obvious). The hollow top-left mark still names the top left for the app.
+ * - **The printing line** names the hollow mark (E107, coordinator 0936): "... All four corner squares
+ *   must appear; the top left one is hollow."
+ * - **The font is inside the PDF** (R6, coordinator 0936): Liberation Sans (SIL Open Font License
+ *   1.1, `vendor/fonts/`), metric-compatible with Helvetica, so every printer and tablet draws the
+ *   same text at the same width. The generator takes the two TTF files as base64.
  *
  * **Unchanged from GBGEN1:** US Letter; the four mark positions and size, so the mark search is the
- * same; the fields line, at the same place; the identity, pencil and printing lines, word for word;
- * the feint writing rules at 75 percent grey; two identical sides, so the PDF prints duplex.
+ * same; the fields line, at the same place; the identity and pencil lines, word for word; the feint
+ * writing rules at 75 percent grey; two identical sides, so the PDF prints duplex.
  *
  * **Everything is a constant.** Changing any number below moves `GBGEN2_LAYOUT_ID`: that is a new
  * page version, never an edit to this one. `tests/gbgen2-page-tests.mjs` holds the numbers.
@@ -94,8 +100,7 @@ export const GBGEN2_HOLLOW_CENTRE_MM = 2.5;
 /**
  * The fields line's strip, for the review (as `GENERIC_FIELDS_STRIP_MM` on GBGEN1). The line's top
  * is at y 28.0 as on GBGEN1, but it starts at x 30.0, not 12.0, so it stays out of the NW mark's
- * search window; the strip stops above the identity line, which on GBGEN2 starts at y 33.8, and
- * short of "This side up".
+ * search window; the strip stops above the identity line, which on GBGEN2 starts at y 33.8.
  */
 export const GBGEN2_FIELDS_STRIP_MM: RectMm = { x0: 27.0, y0: 21.0, x1: 160.0, y1: 33.6 };
 
@@ -103,23 +108,22 @@ export const GBGEN2_FIELDS_STRIP_MM: RectMm = { x0: 27.0, y0: 21.0, x1: 160.0, y
 
 export const GBGEN2_HEADER_TEXT = `GradeBridge   answer page   ${GBGEN2_TEMPLATE_ID}`;
 export const GBGEN2_FIELDS_TEXT = 'Problem __________   Part __________   Page ______ of ______';
-export const GBGEN2_SIDE_UP_TEXT = 'This side up';
 /** GBGEN1's, word for word. */
 export const GBGEN2_IDENTITY_TEXT =
   'Do not write your name, student ID or email address anywhere on this page.';
 /** GBGEN1's, word for word. */
 export const GBGEN2_PENCIL_TEXT =
   'Write with a soft pencil (2B or B) or a pen. Hard pencils come out faint and photograph badly.';
-/** GBGEN1's, word for word. */
+/** GBGEN1's, with its last sentence naming the hollow mark (E107, coordinator 0936). */
 export const GBGEN2_PRINTING_TEXT =
-  'Print on US Letter at 100%, not "fit to page", single or double sided. All four black corner squares must appear.';
+  'Print on US Letter at 100%, not "fit to page", single or double sided. All four corner squares must appear; the top left one is hollow.';
 /** P7, André Knoesen, 11 Nov 2026, 15:54. */
 export const GBGEN2_UNDER_BOX_TEXT =
   'Write inside the box. Only what is inside the box is submitted.';
 
 /** Every string the page prints, for the test that asserts each is on the page. */
 export const GBGEN2_PRINTED_STRINGS: readonly string[] = [
-  GBGEN2_HEADER_TEXT, GBGEN2_FIELDS_TEXT, GBGEN2_SIDE_UP_TEXT, GBGEN2_IDENTITY_TEXT,
+  GBGEN2_HEADER_TEXT, GBGEN2_FIELDS_TEXT, GBGEN2_IDENTITY_TEXT,
   GBGEN2_PENCIL_TEXT, GBGEN2_PRINTING_TEXT, GBGEN2_UNDER_BOX_TEXT,
 ];
 
@@ -127,7 +131,6 @@ export const GBGEN2_PRINTED_STRINGS: readonly string[] = [
 export const GBGEN2_TEXT_LAYOUT = {
   header: { x: 32.0, y: 10.0, pt: 9, bold: false },
   fields: { x: 30.0, y: 28.0, pt: 12, bold: false },
-  sideUp: { xRight: 184.0, y: 28.8, pt: 9, bold: true },
   identity: { x: 12.0, y: 33.8, pt: 10, bold: true },
   pencil: { x: 12.0, y: 38.5, pt: 8, bold: false },
   printing: { x: 12.0, y: 41.9, pt: 8, bold: false },
@@ -143,6 +146,12 @@ export const GBGEN2_PDF_PAGES = 2;
  */
 export const GBGEN2_PDF_DATE = "D:20261230000000+00'00'";
 export const GBGEN2_PDF_FILE_ID = '474247454E3200000000000000000002';
+
+/** The embedded font (R6): Liberation Sans 2, SIL OFL 1.1, files in `vendor/fonts/`. */
+export const GBGEN2_FONT_NAME = 'LiberationSans';
+export const GBGEN2_FONT_FILES = { regular: 'LiberationSans-Regular.ttf', bold: 'LiberationSans-Bold.ttf' } as const;
+/** The two TTF files, base64, as `generateGbgen2` takes them. */
+export interface Gbgen2Fonts { regular: string; bold: string }
 
 // ---- The map and its id -------------------------------------------------------
 
@@ -177,8 +186,6 @@ export const gbgen2TextViolations = (boxes: readonly TextBox[]): string[] => {
     if (t.x0 < 12.0 || t.x1 > 203.9) bad.push(`${t.what} runs outside x 12.0 to 203.9`);
   }
   if (GBGEN2_TEXT_LAYOUT.identity.y < GBGEN2_FIELDS_STRIP_MM.y1) bad.push('the identity line starts inside the fields strip');
-  const side = boxes.find(t => t.what === 'side-up line');
-  if (side && side.x0 < GBGEN2_FIELDS_STRIP_MM.x1) bad.push('"This side up" starts inside the fields strip');
   return bad;
 };
 
@@ -201,7 +208,7 @@ const text = (
   doc: jsPDF, s: string, x: number, y: number, pt: number, bold: boolean,
   boxes: TextBox[], what: string, align: 'left' | 'right' | 'centre' = 'left',
 ) => {
-  doc.setFont('helvetica', bold ? 'bold' : 'normal');
+  doc.setFont(GBGEN2_FONT_NAME, bold ? 'bold' : 'normal');
   doc.setFontSize(pt);
   doc.setTextColor(0);
   const w = doc.getTextWidth(s);
@@ -234,7 +241,6 @@ const drawSide = (doc: jsPDF, boxes: TextBox[]) => {
   const L = GBGEN2_TEXT_LAYOUT;
   text(doc, GBGEN2_HEADER_TEXT, L.header.x, L.header.y, L.header.pt, L.header.bold, boxes, 'header');
   text(doc, GBGEN2_FIELDS_TEXT, L.fields.x, L.fields.y, L.fields.pt, L.fields.bold, boxes, 'fields line');
-  text(doc, GBGEN2_SIDE_UP_TEXT, L.sideUp.xRight, L.sideUp.y, L.sideUp.pt, L.sideUp.bold, boxes, 'side-up line', 'right');
   text(doc, GBGEN2_IDENTITY_TEXT, L.identity.x, L.identity.y, L.identity.pt, L.identity.bold, boxes, 'identity line');
   text(doc, GBGEN2_PENCIL_TEXT, L.pencil.x, L.pencil.y, L.pencil.pt, L.pencil.bold, boxes, 'pencil line');
   text(doc, GBGEN2_PRINTING_TEXT, L.printing.x, L.printing.y, L.printing.pt, L.printing.bold, boxes, 'printing line');
@@ -252,7 +258,8 @@ export interface GeneratedGbgen2 {
  * Draws the page as a PDF of two identical sides. **Throws** rather than return a page whose text
  * breaks a rule above, or whose map no longer hashes to `GBGEN2_LAYOUT_ID`.
  */
-export const generateGbgen2 = async (): Promise<GeneratedGbgen2> => {
+export const generateGbgen2 = async (fonts: Gbgen2Fonts): Promise<GeneratedGbgen2> => {
+  if (!fonts?.regular || !fonts?.bold) throw new Error('GBGEN2 not drawn: the two font files are needed, so the font is inside the PDF (R6)');
   const layoutId = await gbgen2LayoutId();
   if (layoutId !== GBGEN2_LAYOUT_ID) {
     throw new Error(`GBGEN2's map hashes to ${layoutId}, not ${GBGEN2_LAYOUT_ID}: the geometry changed, which is a new page version`);
@@ -261,6 +268,10 @@ export const generateGbgen2 = async (): Promise<GeneratedGbgen2> => {
   doc.setCreationDate(GBGEN2_PDF_DATE);
   doc.setFileId(GBGEN2_PDF_FILE_ID);
   doc.setProperties({ title: `GradeBridge answer page ${GBGEN2_TEMPLATE_ID}` });
+  doc.addFileToVFS(GBGEN2_FONT_FILES.regular, fonts.regular);
+  doc.addFont(GBGEN2_FONT_FILES.regular, GBGEN2_FONT_NAME, 'normal');
+  doc.addFileToVFS(GBGEN2_FONT_FILES.bold, fonts.bold);
+  doc.addFont(GBGEN2_FONT_FILES.bold, GBGEN2_FONT_NAME, 'bold');
   const reset = () => { doc.setLineWidth(GBGEN2_BORDER_MM); doc.setDrawColor(0); };
   reset();
   const boxes: TextBox[] = [];
