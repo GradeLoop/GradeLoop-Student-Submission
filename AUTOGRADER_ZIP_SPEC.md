@@ -1036,7 +1036,8 @@ differences and no others:
 
 **`format` tells the two apart.** A payload without it is v7.4 or earlier.
 
-The payload's keys are a closed list, in this order: `format`,
+The payload's keys are a closed list (typed and image units; handwritten units:
+section 12.1), in this order: `format`,
 `assignment_fingerprint`, `course_code`, `assignment_id`, `pdf_filename`,
 `ai_feedback`, `submission_data`, `last_saved`, `personal_info_confirmed`,
 `personal_info_wording`, `app_version`, `files`. Each unit has exactly
@@ -1061,6 +1062,30 @@ The payload's keys are a closed list, in this order: `format`,
 `tests/fixtures/gradeloop_submission_golden.bsz` is a complete example, built
 from `tests/fixtures/gradeloop_package.json`. Its image and PDF entries hold
 made-up bytes; the payload, the names and the hashes are real.
+
+### 12.1 Handwritten units (Submission File spec 1.0.1, section 3)
+
+A GradeLoop file with any `Handwritten` unit is answered on the generic answer
+page, GBGEN1 (section 11, with QR) or GBGEN2 (no QR, layout `0019F273`), both
+accepted. The archive is section 11's, with these differences and no others:
+
+- `input_mode` is `"handwritten"`, also in a mixed file. **There is no top-level
+  `layout_id`**: each `pages` entry carries its own `template` (`"GBGEN1"` or
+  `"GBGEN2"`) and `layout_id`. On a GBGEN2 page `k` and `n` are 1 and 1, and
+  `residual_mm` is the worst miss at the four corners of the writing box border
+  after the fit on the marks; the hollow mark is always `NW`.
+- **Each handwritten unit in `submission_data` is `{"answer": null}`, with no
+  `images_submitted` key**: its answers are its crops. Typed and image units are
+  as above; the unit key list of this section holds for them.
+- **One crop per page and unit.** A page is labelled with one unit or one page
+  group. Key `q00_1`, file `crops/q00_1.jpg`, numbered in capture order within
+  the unit. `part_id` is the unit's name as shown (`1(a)`) and **`unit_id`**, the
+  unit id, follows it. `max_points` is the unit's points. A page labelled with a
+  group gives one crop under each unit of the group, each the whole box, all with
+  the same `page_file`.
+- **The app does not build** a file with a registered page that has no unit or
+  group, or with a unit or group over its `max_pages` (a group counted once per
+  page): it stops at Download, naming each.
 
 ---
 

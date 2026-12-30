@@ -311,10 +311,16 @@ export const answersTooLong = (a: Assignment, data: SubmissionData): TooLongAnsw
 export const asksForImages = (a: GradeLoopAssignment): boolean =>
   a.problems.some(p => p.subsections.some(sub => sub.submissionType === 'Image' || sub.submissionType === 'Text and Image'));
 
-/** How many images each unit's answer holds, by unit id. What a submission must carry. */
+/**
+ * How many images each unit's answer holds, by unit id. What a submission must carry. A
+ * handwritten unit is not listed: its answers are crops, and its payload entry has no
+ * `images_submitted` at all (Submission File spec 1.0.1, 3.1).
+ */
 export const imagesExpected = (a: GradeLoopAssignment, data: SubmissionData): Record<string, number> =>
-  Object.fromEntries(a.problems.flatMap((p, pi) => p.subsections.map((sub, si) =>
-    [sub.id, sub.submissionType === 'Text' ? 0 : data[`p${pi}_s${si}`]?.imageAnswers?.length ?? 0])));
+  Object.fromEntries(a.problems.flatMap((p, pi) => p.subsections
+    .map((sub, si) => [sub, si] as const)
+    .filter(([sub]) => sub.submissionType !== 'Handwritten')
+    .map(([sub, si]) => [sub.id, sub.submissionType === 'Text' ? 0 : data[`p${pi}_s${si}`]?.imageAnswers?.length ?? 0])));
 
 // ---------- work that a load would replace ----------
 

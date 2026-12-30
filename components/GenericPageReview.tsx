@@ -51,6 +51,12 @@ interface GenericPageReviewProps {
   /** Replace this page's photograph and cut its box again. The label is kept. */
   onRetakePage: (pageId: string, file: File) => Promise<void>;
   busy: string | null;
+  /**
+   * GradeLoop's handwritten files (H2): one list of every choice, each one unit or one page group,
+   * and a page takes exactly one (`onLabel`). No problem list and no tick boxes.
+   */
+  oneChoice?: boolean;
+  onLabel?: (cropKey: string, partId: string) => void;
 }
 
 const REVIEW_LABEL: Record<StudentReview, string> = {
@@ -61,6 +67,7 @@ const REVIEW_LABEL: Record<StudentReview, string> = {
 
 const GenericPageReview: React.FC<GenericPageReviewProps> = ({
   parts, problems, crops, cropUrls, pages, onChooseProblem, onTogglePart, onReview, onRetakePage, busy,
+  oneChoice = false, onLabel,
 }) => {
   const shown = (p: GenericPart): string => partDisplayLabel(p, problems);
   const groups = problemsOf(parts);
@@ -147,7 +154,7 @@ const GenericPageReview: React.FC<GenericPageReviewProps> = ({
               ))}
               {coverage.unlabelled > 0 && <p>{W.coverageUnlabelled(coverage.unlabelled)}</p>}
               {coverage.blank > 0 && <p>{W.coverageBlank(coverage.blank)}</p>}
-              <p className="text-xs text-amber-800">{W.coverageNeverBlocks}</p>
+              {!oneChoice && <p className="text-xs text-amber-800">{W.coverageNeverBlocks}</p>}
             </div>
           </div>
         </div>
@@ -198,6 +205,25 @@ const GenericPageReview: React.FC<GenericPageReviewProps> = ({
                 </figure>
               )}
 
+              {oneChoice ? (
+                <>
+                  <label htmlFor={selectId} className="block text-sm font-medium text-gray-800 mb-1">
+                    {W.chooseOnePrompt}
+                  </label>
+                  <select
+                    id={selectId}
+                    value={ticked[0] ?? ''}
+                    disabled={isBusy}
+                    onChange={(e) => { if (e.target.value) onLabel?.(key, e.target.value); }}
+                    className={`w-full min-h-[44px] rounded-lg border px-3 text-base bg-white mb-3 ${
+                      labelled ? 'border-gray-300 text-gray-900' : 'border-red-300 text-gray-500'
+                    }`}
+                  >
+                    <option value="" disabled>{W.choosePlaceholderOne}</option>
+                    {parts.map(p => <option key={p.part_id} value={p.part_id}>{p.label}</option>)}
+                  </select>
+                </>
+              ) : (<>
               <label htmlFor={selectId} className="block text-sm font-medium text-gray-800 mb-1">
                 {W.choosePrompt}
               </label>
@@ -253,10 +279,11 @@ const GenericPageReview: React.FC<GenericPageReviewProps> = ({
                   </div>
                 </fieldset>
               )}
+              </>)}
 
               {!labelled && (
                 <p className="mb-3 text-xs text-red-800 bg-red-50 border border-red-200 rounded px-3 py-2">
-                  {W.unlabelledNote}
+                  {oneChoice ? W.unlabelledNoteOne : W.unlabelledNote}
                 </p>
               )}
 

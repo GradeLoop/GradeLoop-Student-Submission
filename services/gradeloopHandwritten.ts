@@ -15,7 +15,8 @@
  *  - **A page with no QR is tried as GBGEN2** (`pageCrops.ts`).
  */
 
-import type { Assignment, GenericPart } from '../types';
+import type { Assignment, CropRef, GenericPart, PageRef } from '../types';
+import { chosenPartIds, genericCropsInPageOrder, type ResolvedGenericCrop } from './genericSheet';
 import type { LayoutRow } from './layoutMap';
 import { GBGEN2_DECLARED_MM, GBGEN2_LAYOUT_ID, GBGEN2_PART_ID, GBGEN2_REGION_ID, GBGEN2_TEMPLATE_ID } from './gbgen2Page';
 import { PAGE_H_MM, PAGE_W_MM, round4 } from './pageFormat';
@@ -87,3 +88,107 @@ export const unitsOfChoice = (a: GradeLoopAssignment, choiceId: string): GradeLo
  */
 export const asGenericSheet = (a: GradeLoopAssignment): GradeLoopAssignment =>
   ({ ...a, sheet: 'generic', parts: handwrittenChoices(a) });
+
+// ---------- the Submission File (spec 1.0.1, section 3; order B5) ----------
+
+
+/** One crop as the Submission File carries it: one per page and unit (3.3). */
+export interface ResolvedUnitCrop extends ResolvedGenericCrop {
+  /** The Assignment File's unit id, or null for a page with no choice (held by intake, step 6). */
+  unitId: string | null;
+}
+
+/**
+ * Every crop for the archive, from the labels as they are now. A page labelled with one unit gives
+ * one crop, `q00_1`; a page labelled with a page group gives one crop under EACH unit of the group,
+ * each the whole box, all with the same `page_file` (E194). Within a unit, pages keep capture order
+ * and are numbered from 1. A page with no choice gives one `unlabelled_n` entry with no unit, which
+ * the download stops on (H5) and intake holds (step 6).
+ *
+ * `part` is a per-unit part: `part_id` the unit id, `label` the unit's name, `max_points` its points.
+ */
+export const resolveGradeLoopCrops = (
+  a: GradeLoopAssignment, crops: Record<string, CropRef>, pages: PageRef[],
+): ResolvedUnitCrop[] => {
+  const choices = a.parts ?? handwrittenChoices(a);
+  const problemOf = new Map<string, number>();
+  a.problems.forEach((p, pi) => p.subsections.forEach(u => problemOf.set(u.id, pi + 1)));
+  const ordered = genericCropsInPageOrder(crops, pages).map(crop => {
+    const choice = chosenPartIds(crop, choices)[0];
+    return { crop, units: choice === undefined ? [] : unitsOfChoice(a, choice) };
+  });
+  const totals = new Map<string, number>();
+  for (const { units } of ordered) for (const u of units) totals.set(u.id, (totals.get(u.id) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  const pageFile = new Map(pages.map(p => [p.id, p.file]));
+  return ordered.flatMap(({ crop, units }) => (units.length ? units : [null]).map(u => {
+    const stem = u ? u.id : 'unlabelled';
+    const n = (seen.get(stem) ?? 0) + 1;
+    seen.set(stem, n);
+    return {
+      crop,
+      key: `${stem}_${n}`,
+      file: `crops/${stem}_${n}.jpg`,
+      part: u ? { part_id: u.id, label: u.name, max_points: u.points, problem_number: problemOf.get(u.id) ?? 0, subsection_letter: '' } : null,
+      partPage: u ? n : null,
+      partPages: u ? totals.get(u.id)! : null,
+      pageFile: pageFile.get(crop.fromPage ?? '') ?? null,
+      unitId: u ? u.id : null,
+    };
+  }));
+};
+
+/** The per-unit parts the answers PDF is laid out by: every handwritten unit, in the file's order. */
+export const handwrittenUnitParts = (a: GradeLoopAssignment) => a.problems.flatMap((p, pi) =>
+  (p.subsections as GradeLoopSubsection[]).filter(u => u.submissionType === 'Handwritten')
+    .map(u => ({ part_id: u.id, label: u.name, max_points: u.points, problem_number: pi + 1, subsection_letter: '' })));
+
+// ---------- the stops at hand-in (H1, H5; order B4) ----------
+
+const pagesWord = (n: number): string => (n === 1 ? 'page' : 'pages');
+
+/**
+ * Every reason the download stops, as the sentences the student reads, in page order then the
+ * file's order (E196, E200 item 4):
+ *  - H5, a registered page with no choice: "Page 3 has no part chosen. Choose its part, or remove
+ *    the page." The page number is its place among the photographed pages.
+ *  - H1, a unit or group over its page maximum, a group counted once per page: "Part 2(b) allows
+ *    1 page; you have 2. Remove one, or move it to the part it belongs to." Over by more: "Part 2
+ *    allows 3 pages; you have 5. Remove 2, or move them to the part they belong to." A group:
+ *    "1(a) and 1(b) share 1 page; you have 2. ..."
+ * Fewer pages than the maximum is fine; a unit with none is the completeness check's (H4).
+ */
+export const handInStops = (
+  a: GradeLoopAssignment, crops: Record<string, CropRef>, pages: PageRef[],
+): string[] => {
+  const choices = a.parts ?? handwrittenChoices(a);
+  const ordered = genericCropsInPageOrder(crops, pages);
+  const out: string[] = [];
+  for (const crop of ordered) {
+    if (chosenPartIds(crop, choices).length === 0) {
+      const n = pages.findIndex(p => p.id === crop.fromPage) + 1;
+      out.push(`Page ${n} has no part chosen. Choose its part, or remove the page.`);
+    }
+  }
+  for (const choice of choices) {
+    const have = ordered.filter(c => chosenPartIds(c, choices)[0] === choice.part_id).length;
+    const units = unitsOfChoice(a, choice.part_id);
+    const max = units[0]?.max_pages ?? 1;
+    if (have <= max) continue;
+    const over = have - max;
+    const fix = over === 1
+      ? 'Remove one, or move it to the part it belongs to.'
+      : `Remove ${over}, or move them to the part they belong to.`;
+    out.push(choice.part_id.startsWith(GROUP_CHOICE_PREFIX)
+      ? `${choice.label} share ${max} ${pagesWord(max)}; you have ${have}. ${fix}`
+      : `Part ${choice.label} allows ${max} ${pagesWord(max)}; you have ${have}. ${fix}`);
+  }
+  return out;
+};
+
+/** The panel around the stops. NOT YET CLEARED (E107): put to André Knoesen with B4. */
+export const HAND_IN_STOP_WORDING = {
+  heading: 'Nothing was downloaded yet',
+  body: 'Fix these, then press Download submission again:',
+  close: 'Back to my pages',
+} as const;

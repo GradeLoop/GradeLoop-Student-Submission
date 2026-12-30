@@ -38,7 +38,8 @@ import {
 import { FitNotice, fitNoticeFromPayload } from './services/fitNotice';
 import { LayoutMapError, parseLayoutCsv } from './services/layoutMap';
 import { registerAndCropPage } from './services/pageCrops';
-import { GBGEN1_MAP_CSV, GBGEN1_MAP_NAME, asGenericSheet, isGradeLoopHandwritten } from './services/gradeloopHandwritten';
+import { PHOTO_TEST_ASSIGNMENT_FILE, PHOTO_TEST_QUERY } from './services/photoTest';
+import { GBGEN1_MAP_CSV, GBGEN1_MAP_NAME, HAND_IN_STOP_WORDING, asGenericSheet, handInStops, isGradeLoopHandwritten } from './services/gradeloopHandwritten';
 import {
   chooseGenericProblem, fieldsUrlKey, genericCompletenessNotice, genericCoverage, genericCropRecord, isGenericSheet, labelGenericPage,
   mergeRecutCrops, toggleGenericPart,
@@ -236,6 +237,8 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
 
   /** GradeLoop: typed answers over their limit when Download was pressed. */
   const [tooLong, setTooLong] = useState<TooLongAnswer[] | null>(null);
+  /** GradeLoop handwritten: the reasons the download stopped (H1, H5), or null. */
+  const [handInStop, setHandInStop] = useState<string[] | null>(null);
   /** GradeLoop: a load that would replace answers, waiting for the student. */
   const [replaceAsk, setReplaceAsk] = useState<{ kind: 'replace' | 'other-backup'; go: () => void } | null>(null);
   /**
@@ -1087,6 +1090,22 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
     if (!askedToReplace(DEMO_ASSIGNMENT, go)) go();
   };
 
+  // The GBGEN2 phone test (coordinator 1117): the address `?test=gbgen2-photo` opens the photo-test
+  // assignment, read by the same reader as any file, with nothing for the tester to pick. Once per
+  // page load, and only when no assignment is open, so a reload never clears the tester's pages.
+  const photoTestDone = useRef(false);
+  useEffect(() => {
+    if (photoTestDone.current) return;
+    photoTestDone.current = true;
+    const q = new URLSearchParams(window.location.search);
+    if (q.get(PHOTO_TEST_QUERY.key) !== PHOTO_TEST_QUERY.value || latestState.current.assignment) return;
+    const read = readGradeLoopPackage(PHOTO_TEST_ASSIGNMENT_FILE);
+    if (!read.ok || !isGradeLoopHandwritten(read.assignment)) return;
+    const assignment = asGenericSheet(read.assignment);
+    void parseLayoutCsv(GBGEN1_MAP_CSV, GBGEN1_MAP_NAME).then(map => applyAssignment(assignment, map));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handleExportWork = async (): Promise<void> => {
     if (!state.assignment) return;
     // GradeLoop: a photograph picked a moment ago belongs in the backup too.
@@ -1427,6 +1446,13 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
       return;
     }
 
+    // GradeLoop handwritten (H1, H5): a page with no part, or a part over its page maximum, would
+    // be held on arrival. Stopped here, before anything is built, in the page, naming each.
+    if (isGradeLoopHandwritten(state.assignment)) {
+      const stops = handInStops(state.assignment, state.crops, state.pages);
+      if (stops.length > 0) { setHandInStop(stops); return; }
+    }
+
     // Phase 0: the personal-information confirmation (work order 2026-09-21
     // §6). **The one step that blocks a download**, and first, so a student who
     // has not ticked it does not wait through a PDF render to be told.
@@ -1537,9 +1563,11 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
       // the page can answer it, so there is no answer to mistake for consent.
       // On the generic sheet the parts come from the file, not the map, and a
       // part counts once the student has labelled a page with it.
+      // GradeLoop's crops are named by unit, not by choice: count the choices themselves.
+      const coverageEntries = isGradeLoopHandwritten(state.assignment) ? undefined : built.entries;
       const notice = isGeneric
         ? genericCompletenessNotice(
-            genericCoverage(state.assignment.parts ?? [], state.crops, state.pages, built.entries),
+            genericCoverage(state.assignment.parts ?? [], state.crops, state.pages, coverageEntries),
             (state.assignment.parts ?? []).length, state.assignment.problems)
         : completenessNotice(
             submissionCompleteness(state.layout, state.crops, built.entries));
@@ -1825,6 +1853,16 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
         />
       )}
 
+      {/* GradeLoop handwritten: a page with no part, or a part over its maximum; nothing was built. */}
+      {handInStop && (
+        <GradeLoopPanel
+          heading={HAND_IN_STOP_WORDING.heading}
+          body={HAND_IN_STOP_WORDING.body}
+          items={handInStop}
+          safe={{ label: HAND_IN_STOP_WORDING.close, onClick: () => setHandInStop(null) }}
+        />
+      )}
+
       {/* GradeLoop: this load would replace the student's answers. */}
       {replaceAsk && (
         <GradeLoopPanel
@@ -2026,6 +2064,7 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
                      cropUrls={cropUrls}
                      pages={state.pages}
                      onLabel={handleLabelPage}
+                     oneChoice={isGradeLoopHandwritten(state.assignment)}
                    />
                  )}
                  {isHandwritten && isGeneric && state.pages.length > 0 && (
@@ -2040,6 +2079,8 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
                      onReview={handleReviewCrop}
                      onRetakePage={handleRetakeGenericPage}
                      busy={cropBusy}
+                     oneChoice={isGradeLoopHandwritten(state.assignment)}
+                     onLabel={handleLabelPage}
                    />
                  )}
                  {isHandwritten && !isGeneric && state.layout && (

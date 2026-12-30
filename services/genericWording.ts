@@ -67,11 +67,19 @@ export const GENERIC_WORDING = {
   // no part starts ticked, so "Untick any that are not." was no longer true.
   // The review golden was amended for this one string and nothing else.
   partsPrompt: 'Which parts of it are on this page? Tick each one.',
+  // GradeLoop's handwritten files only (H2): one choice per page, each a unit or a page group.
+  // The Fall wording before 7 October 2026, with "for" as in `choosePrompt`. NOT YET CLEARED
+  // (E107): put to André Knoesen with B3.
+  chooseOnePrompt: 'Which part is this page for?',
+  choosePlaceholderOne: 'Choose a part',
   // CLEARED by André Knoesen, 11 Nov 2026 15:10 (Phase 1.2): the caption over the strip
   // that shows the fields line the student wrote, Problem / Part / Page.
   fieldsCaption: 'What you wrote at the top of this page',
   unlabelledNote:
     'No part chosen yet. This page is still submitted, but it will not be filed under any part.',
+  // GradeLoop's handwritten files: a page with no part stops the download (H5), so it is not
+  // "still submitted". NOT YET CLEARED (E107): put to André Knoesen with B4.
+  unlabelledNoteOne: 'No part chosen yet. Choose its part, or remove the page, before you download.',
   retakeThisPage: 'Retake this page',
 
   // PageLabeller. The words are given, 26 December 2026: do not edit one to improve it.

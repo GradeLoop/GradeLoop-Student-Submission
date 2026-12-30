@@ -24,6 +24,12 @@ interface PageLabellerProps {
   cropUrls: Record<string, string>;
   pages: PageRef[];
   onLabel: (cropKey: string, partId: string) => void;
+  /**
+   * GradeLoop's handwritten files (H2, E187, E194): each choice is one unit or one page group, and
+   * a page takes exactly one. The buttons show the choice's own name ("1(b) and 1(c)"), and there
+   * is no hint about ticking several parts.
+   */
+  oneChoice?: boolean;
 }
 
 /** A second tap sooner than this after a page appears was meant for the page before. */
@@ -31,7 +37,7 @@ const TOO_SOON_MS = 300;
 
 const NAV = 'min-h-[44px] px-4 rounded-lg text-sm font-medium flex items-center gap-2 border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 disabled:opacity-40';
 
-const PageLabeller: React.FC<PageLabellerProps> = ({ parts, problems, crops, cropUrls, pages, onLabel }) => {
+const PageLabeller: React.FC<PageLabellerProps> = ({ parts, problems, crops, cropUrls, pages, onLabel, oneChoice = false }) => {
   const [at, setAt] = useState<string | null>(null);
   const ordered = genericCropsInPageOrder(crops, pages);
   const isOpen = (c: CropRef): boolean => chosenPartIds(c, parts).length === 0;
@@ -103,13 +109,13 @@ const PageLabeller: React.FC<PageLabellerProps> = ({ parts, problems, crops, cro
                     on ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-gray-400 text-gray-900 hover:bg-blue-50'
                   }`}
                 >
-                  {p.part_id}
-                  {title && <span className="hidden sm:block truncate text-xs font-normal">{title}</span>}
+                  {oneChoice ? p.label : p.part_id}
+                  {!oneChoice && title && <span className="hidden sm:block truncate text-xs font-normal">{title}</span>}
                 </button>
               );
             })}
           </div>
-          <p className="mt-2 text-xs text-gray-600">{W.labelSeveralParts}</p>
+          {!oneChoice && <p className="mt-2 text-xs text-gray-600">{W.labelSeveralParts}</p>}
         </>
       ) : (
         <p className="flex items-center gap-2 font-medium text-green-800" role="status" data-labeller-done>

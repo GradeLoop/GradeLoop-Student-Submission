@@ -44,6 +44,7 @@ import {
   personalInfoUnconfirmedError,
 } from './personalInfo';
 import { CROP_FLAG_UNLABELLED, inkBoxJson, isGenericSheet, resolveGenericCrops } from './genericSheet';
+import { handwrittenUnitParts, isGradeLoopHandwritten, resolveGradeLoopCrops } from './gradeloopHandwritten';
 import {
   GRADELOOP_SUBMISSION_FORMAT, answerFileKey, answerOrNull, answersTooLong, isGradeLoop, isJpegDataUri,
 } from './gradeloopPackage';
@@ -149,7 +150,7 @@ export interface SubmissionSources {
  * only ever added when `isHandwritten`.
  */
 export const buildSubmissionJson = (s: SubmissionSources): Record<string, unknown> => {
-  const convertedData: Record<string, { answer: string | null; images_submitted: number }> = {};
+  const convertedData: Record<string, { answer: string | null; images_submitted?: number }> = {};
   // Submission format 1.0: units by the package's own ids, and an answer with
   // nothing in it is null however it came to be empty.
   const gradeLoop = isGradeLoop(s.assignment) ? s.assignment : null;
@@ -162,7 +163,11 @@ export const buildSubmissionJson = (s: SubmissionSources): Record<string, unknow
       const textAnswer = gradeLoop ? answerOrNull(subData?.textAnswer) : subData?.textAnswer ?? null;
       const isAiGraded = typeof sub.submissionType === 'string' && AI_GRADED_TYPES.has(sub.submissionType);
 
-      if (sub.submissionType === 'Image') {
+      if (gradeLoop && sub.submissionType === 'Handwritten') {
+        // Submission File spec 1.0.1, 3.1: a handwritten unit's answers are its crops; a count of
+        // 0 images would read as "nothing handed in", so the key is not there at all.
+        convertedData[autograderKey] = { answer: null };
+      } else if (sub.submissionType === 'Image') {
         convertedData[autograderKey] = {
           answer: null,
           images_submitted: subData?.imageAnswers?.length ?? 0,
@@ -244,7 +249,10 @@ export const buildSubmissionJson = (s: SubmissionSources): Record<string, unknow
     delete submissionJson.pdf_filename;
 
     submissionJson.input_mode = 'handwritten';
-    submissionJson.layout_id = s.layoutId;
+    // GradeLoop (spec 1.0.1, 3.1): no top-level layout id; each page says its own, since a student
+    // may use GBGEN1 for some pages and GBGEN2 for others.
+    const gradeLoopHandwritten = isGradeLoopHandwritten(s.assignment) ? s.assignment : null;
+    if (!gradeLoopHandwritten) submissionJson.layout_id = s.layoutId;
     // `k` and `N` come from each page's own QR, never from upload order.
     submissionJson.pages = s.pages.map(page => ({
       file: page.file,
@@ -272,19 +280,30 @@ export const buildSubmissionJson = (s: SubmissionSources): Record<string, unknow
       // mark near one of the fit's own corners, in millimetres. 0 when the fit
       // used every candidate near its corners.
       held_out_mm: page.registration?.heldOutMm ?? null,
+      // GradeLoop (3.2): which answer page, and its layout id. The hollow mark of GBGEN2 is NW.
+      ...(gradeLoopHandwritten ? {
+        template: page.registration?.template ?? null,
+        layout_id: page.registration?.layoutId ?? null,
+      } : {}),
     }));
     const crops: Record<string, unknown> = {};
     if (isGenericSheetSubmission(s)) {
       // **The generic sheet** (`WORKORDER_SS_PAGE_LABELLING_2026-09-24`). One
       // crop per page, the whole writing box, labelled by the student. Keyed
       // by its file stem, because every crop shares the map's one `region_id`.
-      for (const r of resolveGenericCrops(s.crops, s.pages, s.assignment.parts ?? [])) {
+      const resolved = gradeLoopHandwritten
+        ? resolveGradeLoopCrops(gradeLoopHandwritten, s.crops, s.pages)
+        : resolveGenericCrops(s.crops, s.pages, s.assignment.parts ?? []);
+      for (const r of resolved) {
         const crop = r.crop;
         crops[r.key] = {
           region_id: crop.mapRegionId ?? crop.regionId,
           // What the student chose, and that it was the student who chose it.
           // Null when they chose nothing: the page is carried, never dropped.
-          part_id: r.part ? r.part.part_id : null,
+          // GradeLoop (3.3): `part_id` is the unit's name, shown; `unit_id` beside it.
+          ...(gradeLoopHandwritten
+            ? { part_id: r.part ? r.part.label : null, unit_id: (r as { unitId?: string | null }).unitId ?? null }
+            : { part_id: r.part ? r.part.part_id : null }),
           part_source: 'student',
           page_k: crop.pageK,
           is_drawing: crop.isDrawing,
@@ -628,9 +647,10 @@ export const buildSubmissionPackage = async (
   }
   // Generic crops are named from their labels as they are now, by the same
   // function the payload was written from, so the two cannot disagree.
-  const resolvedGeneric = isGenericSheetSubmission(sources)
-    ? resolveGenericCrops(sources.crops, sources.pages, sources.assignment.parts ?? [])
-    : null;
+  const glHandwritten = isGradeLoopHandwritten(sources.assignment) ? sources.assignment : null;
+  const resolvedGeneric = !isGenericSheetSubmission(sources) ? null
+    : glHandwritten ? resolveGradeLoopCrops(glHandwritten, sources.crops, sources.pages)
+    : resolveGenericCrops(sources.crops, sources.pages, sources.assignment.parts ?? []);
   const cropFiles: Array<{ crop: CropRef; file: string; key?: string }> = resolvedGeneric
     ? resolvedGeneric.map(r => ({ crop: r.crop, file: r.file, key: r.key }))
     : cropList(sources.crops).map(crop => ({ crop, file: crop.file }));
@@ -701,7 +721,7 @@ export const buildSubmissionPackage = async (
         width: r.crop.width,
         height: r.crop.height,
       }));
-    const plan = planFixedLayout(sources.assignment.parts ?? [], placed);
+    const plan = planFixedLayout(glHandwritten ? handwrittenUnitParts(glHandwritten) : sources.assignment.parts ?? [], placed);
     const answers = `${baseName}_answers.pdf`;
     let drawn: ReturnType<typeof drawFixedLayout>;
     try {

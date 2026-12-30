@@ -1,0 +1,129 @@
+// =====================================================
+// A GradeLoop handwritten file on the generic page: choices, stops, the Submission File (B3 to B5)
+// =====================================================
+//   node tests/gradeloop-handwritten-tests.mjs
+//
+// Against Assignment File spec 1.0.1 (2, 3) and Submission File spec 1.0.1 (3):
+//   1. the choices are the units and the groups, nothing else (H2)
+//   2. the stops: a page with no part (H5), a unit or a group over its maximum (H1), with the
+//      cleared sentences; fewer pages than the maximum passes
+//   3. the Submission File: per-page template and layout id, no top-level layout id, handwritten
+//      units {answer: null} with no images_submitted, one crop per page and unit, a grouped page
+//      under each unit of its group with one page_file, unit_id beside part_id
+//   4. the photo-test copy in the app is the fixture
+// Invented assignments and invented pages; no photograph.
+// =====================================================
+
+import { readFileSync } from 'node:fs';
+import { loadModule } from './captureSet.mjs';
+
+let passed = 0, failed = 0;
+const results = [];
+const check = async (name, fn) => {
+  try { await fn(); passed++; results.push(`  PASS  ${name}`); }
+  catch (err) { failed++; results.push(`  FAIL  ${name}\n          ${err.message}`); }
+};
+const section = (s) => results.push(`  ${s}`);
+const assert = (cond, msg) => { if (!cond) throw new Error(msg); };
+const same = (a, e, msg) => { const x = JSON.stringify(a), y = JSON.stringify(e); if (x !== y) throw new Error(`${msg}\n          expected: ${y}\n          actual:   ${x}`); };
+
+const gl = await loadModule('services/gradeloopPackage.ts', 'glh_gl.mjs');
+const hw = await loadModule('services/gradeloopHandwritten.ts', 'glh_hw.mjs');
+const sub = await loadModule('services/submissionPackage.ts', 'glh_sub.mjs');
+const photo = await loadModule('services/photoTest.ts', 'glh_photo.mjs');
+
+const FP = 'ab'.repeat(32);
+const unit = (id, name, extra = {}) => ({ id, name, description: '.', points: 2, submissionType: 'Handwritten', ...extra });
+/** The 130B shape (B5): a group of two parts, a single part, and a unit of 3 pages. */
+const file = () => ({
+  format: 'gradeloop-student-package-1.0', assignment_fingerprint: FP, id: 'demo-130b-shape',
+  courseCode: 'DEMO 301', title: 'Mock 130B', inputMode: 'handwritten', preamble: '',
+  problems: [
+    { id: 'p1', name: 'Problem 1', description: '.', subsections: [
+      unit('q00', '1(a)', { max_pages: 1, page_group: 'g1' }), unit('q01', '1(b)', { max_pages: 1, page_group: 'g1' }),
+      unit('q02', '1(c)') ] },
+    { id: 'p2', name: 'Problem 2', description: '.', subsections: [unit('q03', '2', { max_pages: 3 })] },
+  ],
+});
+const a = hw.asGenericSheet(gl.readGradeLoopPackage(file()).assignment);
+
+/** Pages and their crops, labelled as given ('' for none). */
+const pagesLabelled = (labels) => {
+  const pages = [], crops = {};
+  labels.forEach((choice, i) => {
+    const id = `pg${i + 1}`;
+    pages.push({ id, file: `page_${i + 1}.jpg`, width: 1650, height: 2200,
+      registration: { status: 'ok', k: 1, n: 1, layoutId: i % 2 ? '5F0B10BC' : '0019F273', template: i % 2 ? 'GBGEN1' : 'GBGEN2',
+        marksFound: 4, marksDetected: ['NW', 'NE', 'SW', 'SE'], marksDeclined: [], residualMm: 0.2 } });
+    const key = `gen@${id}`;
+    crops[key] = { regionId: key, mapRegionId: 'gen', partId: choice, partIds: choice ? [choice] : [], partSource: 'student',
+      pageK: 1, isDrawing: false, maxPoints: 0, cropSource: 'registration', review: 'not_reviewed', qualityFlags: [],
+      file: `crops/${key}.jpg`, width: 1200, height: 1300, fromPage: id, inkVerdict: 'ink', inkBox: null };
+  });
+  return { pages, crops };
+};
+
+// =====================================================
+section('1. the choices (H2)');
+await check('one choice per single handwritten unit, one per group, in the file\'s order', () => {
+  same(a.parts.map(p => [p.part_id, p.label]), [['group:g1', '1(a) and 1(b)'], ['q02', '1(c)'], ['q03', '2']], 'choices');
+});
+await check('a group choice stands for its units, a unit choice for itself', () => {
+  same(hw.unitsOfChoice(a, 'group:g1').map(u => u.id), ['q00', 'q01'], 'group');
+  same(hw.unitsOfChoice(a, 'q03').map(u => u.id), ['q03'], 'unit');
+});
+
+// =====================================================
+section('2. the stops (H1, H5)');
+const stops = (labels) => { const { pages, crops } = pagesLabelled(labels); return hw.handInStops(a, crops, pages); };
+await check('every unit and group within its maximum, fewer than the maximum included: no stop', () =>
+  same(stops(['group:g1', 'q02', 'q03', 'q03']), [], 'stops'));
+await check('H5: a page with no part names the page', () =>
+  same(stops(['group:g1', '', 'q02']), ['Page 2 has no part chosen. Choose its part, or remove the page.'], 'stops'));
+await check('H1, a unit over by one: the E196 sentence', () =>
+  same(stops(['q02', 'q02']), ['Part 1(c) allows 1 page; you have 2. Remove one, or move it to the part it belongs to.'], 'stops'));
+await check('H1, a unit over by more: the E200 sentence', () =>
+  same(stops(['q03', 'q03', 'q03', 'q03', 'q03']), ['Part 2 allows 3 pages; you have 5. Remove 2, or move them to the part they belong to.'], 'stops'));
+await check('H1, a group, counted once per page', () =>
+  same(stops(['group:g1', 'group:g1']), ['1(a) and 1(b) share 1 page; you have 2. Remove one, or move it to the part it belongs to.'], 'stops'));
+
+// =====================================================
+section('3. the Submission File, section 3');
+const { pages, crops } = pagesLabelled(['group:g1', 'q02', 'q03', 'q03']);
+const json = sub.buildSubmissionJson({ assignment: a, submissionData: {}, isHandwritten: true, layoutId: '5F0B10BC',
+  pages, crops, now: '2027-01-04T18:00:00.000Z' });
+await check('format first, the fingerprint second, input mode handwritten, no top-level layout id', () => {
+  same(Object.keys(json).slice(0, 2), ['format', 'assignment_fingerprint'], 'first keys');
+  assert(json.input_mode === 'handwritten' && !('layout_id' in json), JSON.stringify(Object.keys(json)));
+});
+await check('every handwritten unit is {answer: null}, with no images_submitted', () =>
+  same(json.submission_data, { q00: { answer: null }, q01: { answer: null }, q02: { answer: null }, q03: { answer: null } }, 'submission_data'));
+await check('each page says its own template and layout id', () =>
+  same(json.pages.map(p => [p.template, p.layout_id]), [['GBGEN2', '0019F273'], ['GBGEN1', '5F0B10BC'], ['GBGEN2', '0019F273'], ['GBGEN1', '5F0B10BC']], 'pages'));
+await check('one crop per page and unit; the grouped page under each of its units, one page_file', () => {
+  same(Object.keys(json.crops), ['q00_1', 'q01_1', 'q02_1', 'q03_1', 'q03_2'], 'keys');
+  assert(json.crops.q00_1.page_file === 'page_1.jpg' && json.crops.q01_1.page_file === 'page_1.jpg', 'group page_file');
+  same(Object.values(json.crops).map(c => c.file), ['crops/q00_1.jpg', 'crops/q01_1.jpg', 'crops/q02_1.jpg', 'crops/q03_1.jpg', 'crops/q03_2.jpg'], 'files');
+});
+await check('unit_id right after part_id; part_id is the unit\'s name; max_points its points; numbered within the unit', () => {
+  const c = json.crops.q03_2;
+  same(Object.keys(c).slice(0, 3), ['region_id', 'part_id', 'unit_id'], 'key order');
+  assert(c.part_id === '2' && c.unit_id === 'q03' && c.max_points === 2 && c.part_page === 2 && c.part_pages === 2, JSON.stringify(c));
+});
+await check('an Assignment Maker generic file is untouched: layout id kept, no unit_id, no template', () => {
+  const fall = { ...a, format: undefined, assignment_fingerprint: undefined };
+  delete fall.format; delete fall.assignment_fingerprint;
+  const j = sub.buildSubmissionJson({ assignment: fall, submissionData: {}, isHandwritten: true, layoutId: '5F0B10BC',
+    pages: pages.map(p => ({ ...p, registration: { ...p.registration, template: undefined } })), crops, now: '2027-01-04T18:00:00.000Z' });
+  assert(j.layout_id === '5F0B10BC' && !('template' in j.pages[0]) && Object.values(j.crops).every(c => !('unit_id' in c)), JSON.stringify(j.pages[0]));
+});
+
+// =====================================================
+section('4. the photo test');
+await check('the app\'s copy of the photo-test file is the fixture', () =>
+  same(photo.PHOTO_TEST_ASSIGNMENT_FILE, JSON.parse(readFileSync('tests/fixtures/gbgen2_photo_test.json', 'utf8')), 'photo test'));
+
+console.log('\nGradeLoop handwritten: choices, stops, Submission File (B3 to B5)\n');
+console.log(results.join('\n'));
+console.log(`\n${passed} passed, ${failed} failed`);
+if (failed) process.exit(1);
