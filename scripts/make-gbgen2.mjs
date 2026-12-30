@@ -1,0 +1,45 @@
+/**
+ * make-gbgen2.mjs: builds the GBGEN2 answer page PDF (order B1).
+ *
+ *   node scripts/make-gbgen2.mjs            write public/answer-page/GradeBridge_answer_page_GBGEN2.pdf
+ *   node scripts/make-gbgen2.mjs --id       print the layout id the map hashes to, and write nothing
+ *
+ * The PDF is built with a fixed date and file id, so the same source gives the same bytes; the
+ * SHA-256 printed here is the one recorded for the page.
+ */
+
+import { build } from 'esbuild';
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
+const work = mkdtempSync(join(tmpdir(), 'gbgen2-'));
+try {
+  const outfile = join(work, 'gbgen2Page.mjs');
+  await build({
+    entryPoints: [join(REPO, 'services/gbgen2Page.ts')], outfile, format: 'esm', target: 'es2022',
+    bundle: true, platform: 'node', logLevel: 'silent',
+  });
+  const page = await import(pathToFileURL(outfile).href);
+
+  if (process.argv.includes('--id')) {
+    console.log(await page.gbgen2LayoutId());
+  } else {
+    const { pdf, layoutId, textBoxes } = await page.generateGbgen2();
+    const bytes = Buffer.from(pdf);
+    const dir = join(REPO, 'public', 'answer-page');
+    mkdirSync(dir, { recursive: true });
+    const path = join(dir, page.GBGEN2_PDF_NAME);
+    writeFileSync(path, bytes);
+    console.log(`wrote ${path}`);
+    console.log(`bytes ${bytes.length}`);
+    console.log(`sha256 ${createHash('sha256').update(bytes).digest('hex')}`);
+    console.log(`layout_id ${layoutId}`);
+    for (const t of textBoxes) console.log(`text ${t.what}: x ${t.x0.toFixed(1)} to ${t.x1.toFixed(1)}, y ${t.y0.toFixed(1)} to ${t.y1.toFixed(1)}`);
+  }
+} finally {
+  rmSync(work, { recursive: true, force: true });
+}
