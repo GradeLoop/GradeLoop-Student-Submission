@@ -38,6 +38,7 @@ import {
 import { FitNotice, fitNoticeFromPayload } from './services/fitNotice';
 import { LayoutMapError, parseLayoutCsv } from './services/layoutMap';
 import { registerAndCropPage } from './services/pageCrops';
+import { GBGEN1_MAP_CSV, GBGEN1_MAP_NAME, asGenericSheet, isGradeLoopHandwritten } from './services/gradeloopHandwritten';
 import {
   chooseGenericProblem, fieldsUrlKey, genericCompletenessNotice, genericCoverage, genericCropRecord, isGenericSheet, labelGenericPage,
   mergeRecutCrops, toggleGenericPart,
@@ -573,9 +574,13 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
     pageId: string, blob: Blob, layout: StoredLayoutMap | null, pageWarnings: string[],
     generic = false,
   ): Promise<void> => {
-    const result = await registerAndCropPage(blob, layout, { generic });
+    const acceptGbgen2 = generic && isGradeLoopHandwritten(latestState.current.assignment);
+    const result = await registerAndCropPage(blob, layout, { generic, acceptGbgen2 });
     const reg = result.registration;
-    const fields = reg.qr?.fields;
+    // A GBGEN2 page has no QR: its page number and count are 1 and 1, its layout id the page's own.
+    const fields = reg.qr?.fields ?? (result.template === 'GBGEN2'
+      ? { k: 1, n: 1, layoutId: result.layoutId } : undefined);
+    const template = result.template ? { template: result.template } : {};
 
     const info: PageRef['registration'] = result.layoutMismatch
       ? {
@@ -593,7 +598,7 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
             status: 'failed',
             k: fields?.k, n: fields?.n, layoutId: fields?.layoutId,
             marksFound: reg.marksFound, marksDetected: reg.marksDetected,
-            marksDeclined: reg.marksDeclined, message: reg.message,
+            marksDeclined: reg.marksDeclined, message: reg.message, ...template,
           }
         : {
             status: reg.status === 'degraded' ? 'degraded' : 'ok',
@@ -604,6 +609,7 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
             residualMm: reg.residualMm ?? undefined,
             heldOutMm: reg.heldOutMm ?? undefined,
             message: reg.message,
+            ...template,
           };
 
     const cut: Record<string, CropRef> = {};
@@ -981,8 +987,12 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
             setLoadRefusal(gradeLoopLoadRefusal(read));
             return;
           }
-          const accepted = read.assignment;
-          const go = (): void => applyAssignment(accepted, null);
+          // A handwritten file goes through the generic-page path, on the generic page's own map
+          // (an Assignment File carries none); GBGEN2 pages are cut by their own row.
+          const handwritten = isGradeLoopHandwritten(read.assignment);
+          const accepted = handwritten ? asGenericSheet(read.assignment) : read.assignment;
+          const map = handwritten ? await parseLayoutCsv(GBGEN1_MAP_CSV, GBGEN1_MAP_NAME) : null;
+          const go = (): void => applyAssignment(accepted, map);
           if (!askedToReplace(accepted, go)) go();
           return;
         }

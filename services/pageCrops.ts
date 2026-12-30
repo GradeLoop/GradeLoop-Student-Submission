@@ -10,7 +10,12 @@
 
 import { LayoutMap, LayoutRow, rowsForPage } from './layoutMap';
 import { RegistrationResult, registerPage } from './registration';
-import { CroppedRegion, cropGenericBox, cropRegions, cutGenericFieldsStrip } from './cropRegions';
+import { CroppedRegion, cropGenericBox, cropRegion, cropRegions, cutGenericFieldsStrip } from './cropRegions';
+import { registerGbgen2Page } from './gbgen2Registration';
+import { GBGEN2_FIELDS_STRIP_MM, GBGEN2_LAYOUT_ID, GBGEN2_TEMPLATE_ID } from './gbgen2Page';
+import { GBGEN2_ROW } from './gradeloopHandwritten';
+import { GENERIC_FIELDS_STRIP_LONG_EDGE_PX, GENERIC_LAYOUT_ID, GENERIC_TEMPLATE_ID } from './genericSheet';
+import { PAGE_H_MM, PAGE_W_MM } from './pageFormat';
 import { GENERIC_CROP_LONG_EDGE_PX } from './genericSheet';
 import { registeredQrSharpness } from './captureGate';
 import { InkBox } from '../types';
@@ -93,6 +98,12 @@ export interface PageCropResult {
    * review. **Never packaged**: it is not a crop, has no row and no record.
    */
   fieldsStrip?: Blob;
+  /**
+   * GradeLoop's handwritten path only (`acceptGbgen2`): which answer page this was, and its layout
+   * id, for the Submission File's `pages` (spec 1.0.1, 3.2). Absent on every other path.
+   */
+  template?: 'GBGEN1' | 'GBGEN2';
+  layoutId?: string;
 }
 
 /**
@@ -105,7 +116,7 @@ export interface PageCropResult {
  * an error. That is the one silent failure this whole check exists for.
  */
 export const registerAndCropPage = async (
-  pageBlob: Blob, map: LayoutMap | null, options: { generic?: boolean } = {},
+  pageBlob: Blob, map: LayoutMap | null, options: { generic?: boolean; acceptGbgen2?: boolean } = {},
 ): Promise<PageCropResult> => {
   // The decoder is a wasm module built from bytes already in the bundle, so this
   // cannot fail on a bad connection and cannot block on one. It is awaited here
@@ -114,6 +125,26 @@ export const registerAndCropPage = async (
   await initQrReader();
   const image = await decodeToRgba(pageBlob);
   const registration = registerPage(image);
+
+  // GradeLoop's handwritten path accepts GBGEN2 as well as GBGEN1 (plan decision 2). A page with no
+  // readable QR is tried as GBGEN2; one whose QR was read stays GBGEN1's, as in the Fall.
+  if (options.generic && options.acceptGbgen2 && !registration.usable && registration.status === 'no_qr') {
+    const g2 = registerGbgen2Page(image);
+    if (!g2.usable || !g2.transform) {
+      return { registration: g2, crops: [], layoutMismatch: null, template: GBGEN2_TEMPLATE_ID, layoutId: GBGEN2_LAYOUT_ID };
+    }
+    const c = cropGenericBox(image, g2.transform, GBGEN2_ROW, GENERIC_CROP_LONG_EDGE_PX, null);
+    const s = GBGEN2_FIELDS_STRIP_MM;
+    const stripRow = { ...GBGEN2_ROW, regionId: 'fields', partId: '', x0: s.x0 / PAGE_W_MM, y0: s.y0 / PAGE_H_MM, x1: s.x1 / PAGE_W_MM, y1: s.y1 / PAGE_H_MM };
+    const fieldsStrip = await rgbaToJpegBlob(cropRegion(image, g2.transform, stripRow, GENERIC_FIELDS_STRIP_LONG_EDGE_PX).image);
+    return {
+      registration: g2,
+      crops: [{ row: GBGEN2_ROW, blob: await rgbaToJpegBlob(c.image), flags: c.flags,
+        width: c.image.width, height: c.image.height, inkBox: c.inkBox, inkVerdict: c.inkVerdict }],
+      layoutMismatch: null, fieldsStrip, template: GBGEN2_TEMPLATE_ID, layoutId: GBGEN2_LAYOUT_ID,
+    };
+  }
+  const fall = options.acceptGbgen2 ? { template: GENERIC_TEMPLATE_ID as 'GBGEN1', layoutId: GENERIC_LAYOUT_ID } : {};
 
   if (!registration.usable || !registration.transform || !registration.qr) {
     return { registration, crops: [], layoutMismatch: null };
@@ -145,7 +176,7 @@ export const registerAndCropPage = async (
     const fieldsStrip = crops.length
       ? await rgbaToJpegBlob(cutGenericFieldsStrip(image, registration.transform))
       : undefined;
-    return { registration, crops, layoutMismatch: null, fieldsStrip };
+    return { registration, crops, layoutMismatch: null, fieldsStrip, ...fall };
   }
 
   const cropped: CroppedRegion[] = cropRegions(image, registration.transform, rows);

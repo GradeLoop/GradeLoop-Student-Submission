@@ -157,6 +157,11 @@ export interface PageRegistrationInfo {
   heldOutMm?: number;
   /** Student-facing, one sentence. */
   message?: string;
+  /**
+   * GradeLoop's handwritten path only: which answer page this is (Submission File spec 1.0.1, 3.2).
+   * Never set on an Assignment Maker file, so the Fall packages are unchanged.
+   */
+  template?: 'GBGEN1' | 'GBGEN2';
 }
 
 export interface PageRef {
