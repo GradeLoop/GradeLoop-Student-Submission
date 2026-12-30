@@ -1,0 +1,158 @@
+{
+ "format": "gradeloop-student-package-1.0",
+ "assignment_fingerprint": "174fe548e4fa6bb530b12e06b63c4665b955fcaf04903d7d57865bd5a0032bf7",
+ "id": "bd21909d-cb24-4445-ad8a-6ebad06e4a88",
+ "courseCode": "ENG6",
+ "title": "ENG6: Mini-Project 1 Post-Lab",
+ "term": "Winter 2027",
+ "kind": "lab",
+ "inputMode": "electronic",
+ "preamble": "The deadline is in Modules. Aim to finish within 48 hours of your lab session. Each problem uses an item you collected in the lab or in the at-home test. Do not put your name, student ID or email on any plot, photo or screenshot you upload.\n\nTotal points: 60 (Problem 1: 15, Problem 2: 8, Problem 3: 8, Problem 4: 5, Problem 5: 10, Problem 6: 7, Problem 7: 7).",
+ "problems": [
+  {
+   "id": "1",
+   "name": "Question 1: Axes",
+   "description": "",
+   "subsections": [
+    {
+     "id": "q00",
+     "name": "1(a) Axis-identification plot",
+     "description": "In the lab you recorded your phone with logging.m while moving it, to find which way each of its three axes, X, Y and Z, points. Upload your axis-identification plot with the movement that revealed each axis circled. The file must be a PNG under 500 KB.",
+     "points": 6,
+     "submissionType": "Image",
+     "maxImages": 1
+    },
+    {
+     "id": "q01",
+     "name": "1(b) Phone sketch",
+     "description": "Upload a photo of your sketch of your phone, held upright with the screen facing you, with all six axis directions labeled (+X, -X, +Y, -Y, +Z, -Z), and with a note saying which way is positive for the axis that points out of or into the screen.",
+     "points": 6,
+     "submissionType": "Image",
+     "maxImages": 1
+    },
+    {
+     "id": "q02",
+     "name": "1(c) Did your plan work",
+     "description": "Before the lab, you planned an experiment to find the direction and sign of each axis using only your phone and a 10-second recording. In two sentences: did that planned experiment work as you expected in the lab? What did you change?",
+     "points": 3,
+     "submissionType": "Text",
+     "max_characters": 4000
+    }
+   ]
+  },
+  {
+   "id": "2",
+   "name": "Question 2: Phone at rest",
+   "description": "",
+   "subsections": [
+    {
+     "id": "q03",
+     "name": "2(a) Flat-phone plot",
+     "description": "In the at-home test you placed your phone flat on a table, screen up, not touching it, and ran logging.m. Upload that flat-phone plot.",
+     "points": 2,
+     "submissionType": "Image",
+     "maxImages": 1
+    },
+    {
+     "id": "q04",
+     "name": "2(b) Largest axis and value",
+     "description": "For the flat phone: which axis had the largest reading, and approximately what value (m/s²)?",
+     "points": 2,
+     "submissionType": "Text",
+     "max_characters": 4000
+    },
+    {
+     "id": "q05",
+     "name": "2(c) Tilted-phone plot",
+     "description": "In the at-home test you also propped your phone at about 45 degrees against a book, not moving, and ran logging.m. Upload that tilted-phone plot.",
+     "points": 2,
+     "submissionType": "Image",
+     "maxImages": 1
+    },
+    {
+     "id": "q06",
+     "name": "2(d) Tilted-phone readings",
+     "description": "Give the readings on the two largest axes for the tilted phone, in m/s².",
+     "points": 2,
+     "submissionType": "Text",
+     "max_characters": 4000
+    }
+   ]
+  },
+  {
+   "id": "3",
+   "name": "Question 3: Prediction, observation, explanation",
+   "description": "",
+   "subsections": [
+    {
+     "id": "q07",
+     "name": "3(a) Prediction, observation, explanation",
+     "description": "Before the lab you predicted the X, Y and Z readings for a phone lying flat and not moving. In 4–6 sentences, in your own words: what did you predict, what did you measure, and why do your prediction and measurement agree or differ? Use the numbers from both the flat and the tilted measurements. Say what the sensor detects when the phone is not moving, and why.",
+     "points": 8,
+     "submissionType": "Text",
+     "max_characters": 4000
+    }
+   ]
+  },
+  {
+   "id": "4",
+   "name": "Question 4: Check with AI",
+   "description": "",
+   "subsections": [
+    {
+     "id": "q08",
+     "name": "4(a) Check with AI",
+     "description": "Now give your Problem 3 explanation to an AI assistant and ask the AI to check your reasoning. In 2–3 sentences: what, if anything, did the AI correct or add, and do you agree with the AI? Do not paste the AI's answer.",
+     "points": 5,
+     "submissionType": "Text",
+     "max_characters": 4000
+    }
+   ]
+  },
+  {
+   "id": "5",
+   "name": "Question 5: Formal Reflection",
+   "description": "",
+   "subsections": [
+    {
+     "id": "q09",
+     "name": "5(a) Formal Reflection",
+     "description": "Write a reflection of 150–200 words as continuous prose. The reflection must accomplish three things, in this order. The Link: connect what the accelerometer measures (from your pre-lab exploration of how the sensor works: a tiny mass on springs, and the force that holds it in place) to what you observed in the at-home test. The Technical Why: explain the physical mechanism: what the sensor detects, and why the sensor reports a reading even when the phone is not moving. The Lab Application: describe one specific situation in a future lab where misunderstanding the result of this mini-project would lead to a concrete error. Name the task, the mistake, and the consequence. Include your word count at the end.",
+     "points": 10,
+     "submissionType": "Text",
+     "max_characters": 4000
+    }
+   ]
+  },
+  {
+   "id": "6",
+   "name": "Question 6: Dead reckoning",
+   "description": "",
+   "subsections": [
+    {
+     "id": "q10",
+     "name": "6(a) Dead reckoning",
+     "description": "Dead reckoning means working out where you are from where you started, how fast you moved, in which direction, and for how long, without landmarks or GPS. In the lab, each member of your team walked a measured distance, about 5 m in a straight line, while logging.m recorded, and the team compared the plots. In 3–4 sentences, in your own words: how could a phone use accelerometer data to do dead reckoning, and what limitations did your team expect? Use what your team saw in that walking test.",
+     "points": 7,
+     "submissionType": "Text",
+     "max_characters": 4000
+    }
+   ]
+  },
+  {
+   "id": "7",
+   "name": "Question 7: MATLAB Grader result",
+   "description": "",
+   "subsections": [
+    {
+     "id": "q11",
+     "name": "7(a) MATLAB Grader result",
+     "description": "Complete the logging.m question in MATLAB Grader (assignment Mini-Project 1). Then upload a screenshot of the MATLAB Grader page showing that logging.m passed. Crop the screenshot so it shows only the MATLAB Grader result. The file must be a PNG under 500 KB.",
+     "points": 7,
+     "submissionType": "Image",
+     "maxImages": 1
+    }
+   ]
+  }
+ ]
+}

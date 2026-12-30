@@ -1,0 +1,159 @@
+{
+ "format": "gradeloop-student-package-1.0",
+ "assignment_fingerprint": "9a8c245b5e5f2c4f9716faf373b462e779d3eb016d584e20698e3154d0699ea6",
+ "id": "5a21415c-2ec8-4561-9005-ffa29491e357",
+ "courseCode": "ENG 6",
+ "title": "Mini-Project 1 Post-Lab",
+ "term": "Winter 2027",
+ "kind": "lab",
+ "inputMode": "electronic",
+ "preamble": "Individual work. The post-lab, including the at-home test, is individual work, except Something to Think About at the end of the post-lab, which is a team activity.\n\nThe deadline is in Modules. Aim to finish within 48 hours of your lab session.\n\nDo not put your name, student ID or email on any plot, photo or screenshot you upload: the grading system checks every answer for personal information.\n\nAt Home First: Test Your Pre-Lab 1d Prediction for a Phone at Rest\n\nDo this test before you start the problems. You need only your phone, logging.m and your notes.\n\nStep 1. Phone at rest. Place the phone flat on the table, screen up. Do not touch the phone. Run logging.m, title the plot \"Phone Flat\", and save the plot. In your notes, write down the approximate reading on X, Y and Z, and next to the readings your prediction from Pre-Lab 1d. → Problems 2(a), 2(b) and 3\n\nStep 2. Your explanation. Before using any AI, write two or three sentences in your notes: why does a phone that is not moving show the readings you measured? If your prediction was wrong, what did your reasoning miss? → Problems 3 and 4\n\nStep 3. Test the explanation. Your explanation should also predict what happens when the phone is tilted. Before you measure, write down your predicted X, Y and Z readings for the phone resting at about 45 degrees, propped against a book, not moving. Then measure the tilted phone with logging.m, title the plot \"Phone Tilted 45 Degrees\", save the plot, and write the readings next to your prediction. Did your explanation hold up? → Problems 2(c) and 3\n\nIf the phone does not connect at home, come to TA office hours.\n\nComplete all problems. Generate the output and upload the output into the Mini-Project 1 Post-Lab Canvas assignment. The post-lab does not repeat the lab: each problem uses an item you collected in the lab, marked → Post-Lab on the lab page, or in the at-home test above. Everything you need is in your notes, your saved plots and your sketch photo.",
+ "problems": [
+  {
+   "id": "1",
+   "name": "Problem 1: Axes",
+   "description": "",
+   "subsections": [
+    {
+     "id": "q00",
+     "name": "Problem 1(a)",
+     "description": "Upload your axis-identification plot with the movement that revealed each axis circled. The file must be a PNG under 500 KB.",
+     "points": 6,
+     "submissionType": "Image",
+     "maxImages": 1
+    },
+    {
+     "id": "q01",
+     "name": "Problem 1(b)",
+     "description": "Upload a photo of your phone sketch with all six directions labeled ($\\pm X$, $\\pm Y$, $\\pm Z$).",
+     "points": 6,
+     "submissionType": "Image",
+     "maxImages": 1
+    },
+    {
+     "id": "q02",
+     "name": "Problem 1(c)",
+     "description": "Before the lab, you planned an experiment to find the direction and sign of each axis using only your phone and a 10-second recording (Pre-Lab 1e). In two sentences: did that planned experiment work as you expected in the lab? What did you change?",
+     "points": 3,
+     "submissionType": "Text",
+     "max_characters": 4000
+    }
+   ]
+  },
+  {
+   "id": "2",
+   "name": "Problem 2: Phone at rest",
+   "description": "",
+   "subsections": [
+    {
+     "id": "q03",
+     "name": "Problem 2(a)",
+     "description": "Upload your flat-phone plot.",
+     "points": 2,
+     "submissionType": "Image",
+     "maxImages": 1
+    },
+    {
+     "id": "q04",
+     "name": "Problem 2(b)",
+     "description": "Which axis had the largest reading, and approximately what value ($\\text{m/s}^2$)?",
+     "points": 2,
+     "submissionType": "Text",
+     "max_characters": 4000
+    },
+    {
+     "id": "q05",
+     "name": "Problem 2(c)(i)",
+     "description": "Upload your tilted-phone plot.",
+     "points": 2,
+     "submissionType": "Image",
+     "maxImages": 1
+    },
+    {
+     "id": "q06",
+     "name": "Problem 2(c)(ii)",
+     "description": "Give the readings on the two largest axes for the tilted phone, in $\\text{m/s}^2$.",
+     "points": 2,
+     "submissionType": "Text",
+     "max_characters": 4000
+    }
+   ]
+  },
+  {
+   "id": "3",
+   "name": "Problem 3: Prediction, observation, explanation",
+   "description": "In 4–6 sentences, in your own words: what did you predict, what did you measure, and why do your prediction and measurement agree or differ? Use the numbers from both the flat and the tilted measurements. Say what the sensor detects when the phone is not moving, and why.",
+   "subsections": [
+    {
+     "id": "q07",
+     "name": "Problem 3",
+     "description": "",
+     "points": 8,
+     "submissionType": "Text",
+     "max_characters": 4000
+    }
+   ]
+  },
+  {
+   "id": "4",
+   "name": "Problem 4: Check with AI",
+   "description": "Now give your Problem 3 explanation to an AI assistant and ask the AI to check your reasoning. In 2–3 sentences: what, if anything, did the AI correct or add, and do you agree with the AI? Do not paste the AI's answer.",
+   "subsections": [
+    {
+     "id": "q08",
+     "name": "Problem 4",
+     "description": "",
+     "points": 5,
+     "submissionType": "Text",
+     "max_characters": 4000
+    }
+   ]
+  },
+  {
+   "id": "5",
+   "name": "Problem 5: Formal Reflection",
+   "description": "Write a reflection of 150–200 words as continuous prose. The reflection must accomplish three things, in this order:\n\nThe Link: Connect what the accelerometer measures (from your pre-lab exploration of how the sensor works, Pre-Lab 1b: a tiny mass on springs, and the force that holds it in place) to what you observed in the at-home test.\n\nThe Technical Why: Explain the physical mechanism: what the sensor detects, and why the sensor reports a reading even when the phone is not moving.\n\nThe Lab Application: Describe one specific situation in a future lab where misunderstanding the result of this mini-project would lead to a concrete error. Name the task, the mistake, and the consequence.\n\nInclude your word count at the end.",
+   "subsections": [
+    {
+     "id": "q09",
+     "name": "Problem 5",
+     "description": "",
+     "points": 10,
+     "submissionType": "Text",
+     "minWords": 150,
+     "max_characters": 4000
+    }
+   ]
+  },
+  {
+   "id": "6",
+   "name": "Problem 6: Dead reckoning",
+   "description": "In 3–4 sentences, in your own words: how could a phone use accelerometer data to do dead reckoning, and what limitations did your team expect? Use what your team saw in the Lab Part C walking test, in which each teammate walked about 5 m in a straight line while logging.m recorded.",
+   "subsections": [
+    {
+     "id": "q10",
+     "name": "Problem 6",
+     "description": "",
+     "points": 7,
+     "submissionType": "Text",
+     "max_characters": 4000
+    }
+   ]
+  },
+  {
+   "id": "7",
+   "name": "Problem 7: MATLAB Grader result",
+   "description": "Upload a screenshot of the MATLAB Grader page showing that logging.m passed. Crop the screenshot so it shows only the MATLAB Grader result. The file must be a PNG under 500 KB.",
+   "subsections": [
+    {
+     "id": "q11",
+     "name": "Problem 7",
+     "description": "",
+     "points": 7,
+     "submissionType": "Image",
+     "maxImages": 1
+    }
+   ]
+  }
+ ]
+}
