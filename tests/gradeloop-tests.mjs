@@ -4,6 +4,7 @@
 //   node tests/gradeloop-tests.mjs
 //
 //   1. the package is read whole, its unit ids unchanged, and a wrong one refused
+//      (handwritten units and page groups: tests/assignment-file-tests.mjs)
 //   2. the submission is format 1.0: closed key lists, unit ids, `.bsz`, and the
 //      golden file, entry by entry
 //   3. a typed answer over its limit is named, never shortened
@@ -87,11 +88,11 @@ await check('unit ids that are not in order, or have three digits, are kept as g
   const r = read(p => { p.problems[0].subsections[0].id = 'q117'; });
   assert(r.ok && r.assignment.problems[0].subsections[0].id === 'q117', JSON.stringify(r));
 });
-await check('a key the app does not know is ignored, and cannot switch anything on', () => {
-  const r = read(p => { p.sheet = 'generic'; p.parts = []; p.aiFeedback = true; p.problems[0].extra = 1; });
-  assert(r.ok, JSON.stringify(r));
-  for (const k of ['sheet', 'parts', 'aiFeedback']) assert(!(k in r.assignment), `${k} came through`);
-  assert(!('extra' in r.assignment.problems[0]), 'extra came through');
+await check('a key not in the Assignment File spec is refused, so it cannot switch anything on (spec 1.0.1, section 5)', () => {
+  for (const change of [p => { p.sheet = 'generic'; }, p => { p.aiFeedback = true; }, p => { p.problems[0].extra = 1; }]) {
+    const r = read(change);
+    assert(!r.ok && r.why === 'damaged', JSON.stringify(r).slice(0, 200));
+  }
 });
 await check('only a file with a `format` is taken for one of these', () => {
   assert(gl.declaresFormat(packageFile()), 'the package is not recognized');
@@ -101,7 +102,8 @@ await check('only a file with a `format` is taken for one of these', () => {
 for (const [what, why, change] of [
   ['a later format', 'unknown', p => { p.format = 'gradeloop-student-package-2.0'; }],
   ['a format that is not text', 'unknown', p => { p.format = 1; }],
-  ['a handwritten package', 'unknown', p => { p.inputMode = 'handwritten'; }],
+  ['an input mode the app does not know', 'unknown', p => { p.inputMode = 'scanned'; }],
+  ['a handwritten input mode with no handwritten unit', 'damaged', p => { p.inputMode = 'handwritten'; }],
   ['no input mode', 'damaged', p => { delete p.inputMode; }],
   ['no fingerprint', 'damaged', p => { delete p.assignment_fingerprint; }],
   ['a fingerprint in capitals', 'damaged', p => { p.assignment_fingerprint = p.assignment_fingerprint.toUpperCase(); }],
@@ -110,7 +112,7 @@ for (const [what, why, change] of [
   ['a missing unit id', 'damaged', p => { delete p.problems[0].subsections[1].id; }],
   ['a unit id of another form', 'damaged', p => { p.problems[0].subsections[1].id = 'student_name'; }],
   ['an answer type of Fall\'s', 'damaged', p => { p.problems[0].subsections[1].submissionType = 'AI Graded: Short'; }],
-  ['a handwritten unit', 'damaged', p => { p.problems[0].subsections[1].submissionType = 'Handwritten'; }],
+  ['a handwritten unit in a file that says electronic', 'damaged', p => { p.problems[0].subsections[1].submissionType = 'Handwritten'; delete p.problems[0].subsections[1].minWords; delete p.problems[0].subsections[1].max_characters; }],
   ['no problems', 'damaged', p => { p.problems = []; }],
   ['a problem without units', 'damaged', p => { p.problems[0].subsections = []; }],
   ['points that are not a number', 'damaged', p => { p.problems[0].subsections[0].points = '5'; }],
@@ -376,7 +378,9 @@ await check('the line under the demo button, and the one for a file that is not 
   assert(!/zip you printed your pages|assignment_spec\.json inside it/.test(app), 'the older line is still there');
 });
 await check('the demo is a package the reader accepts as it is, titled "(demo)"', () => {
-  const read = gl.readGradeLoopPackage(JSON.parse(JSON.stringify(demo.DEMO_ASSIGNMENT)));
+  // `createdAt` and `updatedAt` are what the reader adds; they are not keys of the file (spec 1.0.1).
+  const { createdAt, updatedAt, ...asPublished } = JSON.parse(JSON.stringify(demo.DEMO_ASSIGNMENT));
+  const read = gl.readGradeLoopPackage(asPublished);
   assert(read.ok, read.detail);
   same(read.assignment, demo.DEMO_ASSIGNMENT, 'demo');
   assert(/\(demo\)$/.test(demo.DEMO_ASSIGNMENT.title), demo.DEMO_ASSIGNMENT.title);
