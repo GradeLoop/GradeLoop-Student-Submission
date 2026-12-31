@@ -68,8 +68,8 @@ export const GENERIC_WORDING = {
   // The review golden was amended for this one string and nothing else.
   partsPrompt: 'Which parts of it are on this page? Tick each one.',
   // GradeLoop's handwritten files only (H2): one choice per page, each a unit or a page group.
-  // The Fall wording before 7 October 2026, with "for" as in `choosePrompt`. NOT YET CLEARED
-  // (E107): put to André Knoesen with B3.
+  // The Fall wording before 7 October 2026, with "for" as in `choosePrompt`. Cleared by André
+  // Knoesen, by voice, 30 Dec 2026, 18:36 ("Okay, I'm clearing them").
   chooseOnePrompt: 'Which part is this page for?',
   choosePlaceholderOne: 'Choose a part',
   // CLEARED by André Knoesen, 11 Nov 2026 15:10 (Phase 1.2): the caption over the strip
@@ -78,7 +78,7 @@ export const GENERIC_WORDING = {
   unlabelledNote:
     'No part chosen yet. This page is still submitted, but it will not be filed under any part.',
   // GradeLoop's handwritten files: a page with no part stops the download (H5), so it is not
-  // "still submitted". NOT YET CLEARED (E107): put to André Knoesen with B4.
+  // "still submitted". Cleared by André Knoesen, by voice, 30 Dec 2026, 18:36.
   unlabelledNoteOne: 'No part chosen yet. Choose its part, or remove the page, before you download.',
   retakeThisPage: 'Retake this page',
 

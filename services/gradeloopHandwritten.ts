@@ -188,8 +188,7 @@ export const handInStops = (
 
 /**
  * The panel around the stops. Heading and line cleared by André Knoesen, by voice, 30 Dec 2026,
- * 18:25 ("It's clearing it", asked whether the line is fine as it is). The button, "Back to my
- * pages", is NOT YET CLEARED (E107).
+ * 18:25; the button, "Back to my pages", cleared 18:36 ("Okay, I'm clearing them").
  */
 export const HAND_IN_STOP_WORDING = {
   heading: 'Nothing was downloaded yet',
