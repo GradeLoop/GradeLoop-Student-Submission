@@ -34,10 +34,10 @@ export const PrivacyNotice: React.FC<PrivacyNoticeProps> = ({ onAccept }) => {
           <div className="flex items-start gap-3 p-4 bg-blue-50 border border-blue-200 rounded-lg">
             <Info className="w-6 h-6 text-blue-600 flex-shrink-0 mt-0.5" />
             <div>
-              <h3 className="font-bold text-blue-900 mb-2">FERPA Compliance & Data Persistence</h3>
+              <h3 className="font-bold text-blue-900 mb-2">Your data stays with you</h3>
               <p className="text-blue-800 text-sm mb-2">
-                Because data never leaves your device until you download your submission package and submit it as your instructor has told you to,
-                your educational records remain in your control and FERPA-compliant.
+                Because your work never leaves your device until you download your submission package and hand it in as your
+                instructor has told you to, your records stay under your control.
               </p>
               <p className="text-blue-800 text-sm">
                 Your work is automatically saved to your browser's "Local Storage". Please do not clear your

@@ -420,7 +420,7 @@ npm test           # every suite, including registration and crop
 npm run captures   # regenerate the synthetic capture set on its own
 ```
 **How long it takes, and where it is.** `npm test` runs `tests/run-chain.mjs`,
-which runs the 38 test files one at a time and prints a START and an END line,
+which runs the 39 test files one at a time and prints a START and an END line,
 with seconds, for each, and a STILL RUNNING line every minute for a long one.
 The whole chain normally takes **about 10 minutes** (about 11 on GitHub's
 runner, 31 December 2026); `generic-sheet-tests` and `pdf-intake-tests` take
