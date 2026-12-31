@@ -15,6 +15,12 @@ interface SidebarProps {
   onToggleView: () => void;
   onDownloadForGradescope: () => void;
   statusMessage: string;
+  /**
+   * On a phone the sidebar stacks above the content. Once an assignment is open, it goes below
+   * instead, so the student sees the assignment and Your Pages first, not "Open another
+   * assignment file" (André Knoesen's phone run, 30 Dec 2026, finding 1). Wide screens unchanged.
+   */
+  afterContentOnPhone?: boolean;
 }
 
 const Sidebar: React.FC<SidebarProps> = ({
@@ -25,7 +31,8 @@ const Sidebar: React.FC<SidebarProps> = ({
   onClearWork,
   onToggleView,
   onDownloadForGradescope,
-  statusMessage
+  statusMessage,
+  afterContentOnPhone = false,
 }) => {
   const assignmentInputRef = useRef<HTMLInputElement>(null);
   const workInputRef = useRef<HTMLInputElement>(null);
@@ -62,7 +69,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   // viewport-height column beside the content (lg and up). Stacked above the
   // content on a phone it sizes to its own content and scrolls with the page.
   return (
-    <div className="w-full lg:w-[320px] lg:flex-shrink-0 bg-slate-900 text-slate-100 flex flex-col lg:h-full lg:overflow-y-auto shadow-2xl z-20">
+    <div className={`w-full lg:w-[320px] lg:flex-shrink-0 ${afterContentOnPhone ? 'order-last lg:order-none' : ''} bg-slate-900 text-slate-100 flex flex-col lg:h-full lg:overflow-y-auto shadow-2xl z-20`}>
       <div className="p-6 border-b border-slate-700 bg-slate-950">
         <div className="flex items-center gap-3 mb-2">
           <div>

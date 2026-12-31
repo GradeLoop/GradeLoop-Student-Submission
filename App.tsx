@@ -1962,6 +1962,7 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
       {/* Sidebar */}
       <Sidebar
         state={state}
+        afterContentOnPhone={!!state.assignment}
         onLoadAssignment={handleLoadAssignment}
         onLoadDemo={handleLoadDemo}
         onLoadWork={handleLoadWork}
@@ -2046,6 +2047,7 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
                      onMovePage={handleMovePage}
                      onRotatePage={handleRotatePage}
                      genericSheet={isGeneric}
+                     acceptGbgen2={isGradeLoopHandwritten(state.assignment)}
                    />
                  )}
 

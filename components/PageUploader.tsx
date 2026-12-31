@@ -28,6 +28,11 @@ interface PageUploaderProps {
    * student is told the part is theirs to say. See `services/genericSheet.ts`.
    */
   genericSheet?: boolean;
+  /**
+   * GradeLoop's handwritten path: a PDF page with no QR is checked as GBGEN2 too, so a PDF of
+   * GBGEN2 pages is not turned away as "not an answer page" (plan decision 2).
+   */
+  acceptGbgen2?: boolean;
 }
 
 interface Rejection {
@@ -37,7 +42,7 @@ interface Rejection {
 
 const PageUploader: React.FC<PageUploaderProps> = ({
   pages, pageUrls, onAddPage, onReplacePage, onRemovePage, onMovePage, onRotatePage,
-  genericSheet = false,
+  genericSheet = false, acceptGbgen2 = false,
 }) => {
   const chooseRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
@@ -131,7 +136,8 @@ const PageUploader: React.FC<PageUploaderProps> = ({
         return [];
       }
       const page: IngestedPage = { ...result.page, warnings: [] };
-      const { registration } = await registerAndCropPage(page.blob, null);
+      const { registration } = await registerAndCropPage(page.blob, null,
+        acceptGbgen2 ? { generic: true, acceptGbgen2: true } : {});
       checked.push({ pageNumber: rendered.pageNumber, page, usable: registration.usable });
     }
 
