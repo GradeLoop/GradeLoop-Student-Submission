@@ -68,6 +68,13 @@ jobs:
     # Pinned so the image moves when somebody decides to move it. Raised by the
     # annotations on Student Submission run 38824487218, 2026-10-15.
     runs-on: ubuntu-24.04
+    # A whole run normally takes about 11 minutes (31 December 2026; README,
+    # Tests). The limit is about twice that, so a hang ends the run instead of
+    # sitting until GitHub's 6-hour default. Each test file also has its own
+    # limit (tests/run-chain.mjs). Never raised to make a slow run pass: a slow
+    # run is a finding. This differs from the Assignment Maker's copy of this
+    # file until that repository gets the same line.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
