@@ -83,6 +83,8 @@ section('2. the stops (H1, H5)');
 const stops = (labels) => { const { pages, crops } = pagesLabelled(labels); return hw.handInStops(a, crops, pages); };
 await check('every unit and group within its maximum, fewer than the maximum included: no stop', () =>
   same(stops(['group:g1', 'q02', 'q03', 'q03']), [], 'stops'));
+await check('seal 169 q1: no page at all, the download stops and says so', () =>
+  same(stops([]), [hw.NO_PAGE_STOP], 'stops'));
 await check('H5: a page with no part names the page', () =>
   same(stops(['group:g1', '', 'q02']), ['Page 2 has no part chosen. Choose its part, or remove the page.'], 'stops'));
 await check('H1, a unit over by one: the E196 sentence', () =>
@@ -131,8 +133,13 @@ await check('the app\'s copy of the photo-test file is the fixture', () =>
 // =====================================================
 section('5. the answers PDF as handed in (spec 3.4; T1) and the complete line (T2)');
 /** Builds the whole archive for pages labelled as given, and reads it back as the app does. */
-const buildAll = async (assignment, labels) => {
+const buildAll = async (assignment, labels, unreadable = 0) => {
   const { pages, crops } = pagesLabelled(labels);
+  // Photos the app could not read: kept in pages (spec 3.2), no crop.
+  for (let i = 0; i < unreadable; i++) {
+    pages.push({ id: `bad${i}`, file: `page_${pages.length + 1}.jpg`, width: 1650, height: 2200,
+      registration: { status: 'failed', marksFound: 2, marksDetected: ['NW', 'NE'], marksDeclined: [] } });
+  }
   const blobs = {};
   pages.forEach((p, i) => { blobs[p.id] = bytesFor(100 + i, 2000 + i); });
   for (const c of Object.values(crops)) blobs[sub.cropBlobKey(c.regionId)] = bytesFor(300 + c.width, 1500);
@@ -172,6 +179,12 @@ await check('a grouped page is drawn once: 4 pages handed in, 4 pages in the PDF
   same(grouped.json.fixed_layout.parts.map(p => [p.part_id, p.first_page, p.allotment]),
     [['q00', 1, 1], ['q01', 1, 1], ['q02', 2, 1], ['q03', 3, 3]], 'first pages');
   assert(grouped.check.ok && grouped.check.handedIn === 4, JSON.stringify(grouped.check));
+});
+const withBad = await buildAll(three, ['q00', 'q01'], 1);
+await check('seal 169 q2: an unreadable photo stays in the file but is not counted: "2 pages"', () => {
+  assert(withBad.json.pages.length === 3, `pages in payload ${withBad.json.pages.length}`);
+  assert(withBad.check.handedIn === 2, JSON.stringify(withBad.check));
+  same(sc.selfCheckHeading(withBad.check), 'Your submission file is complete: 2 pages.', 'heading');
 });
 const one = await buildAll(three, ['q02']);
 await check('one page handed in: "1 page", singular', () =>

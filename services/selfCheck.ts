@@ -178,7 +178,14 @@ export const checkBuiltSuitcase = async (
     }
   }
   if (payload.format === GRADELOOP_SUBMISSION_FORMAT && payload.input_mode === 'handwritten') {
-    const handedIn = Array.isArray(payload.pages) ? payload.pages.length : null;
+    // Coordinator ruling, 31 Dec 2026 15:20 (seal 169, question 2): count only the pages filed
+    // under a question, that is the distinct pages a crop with a unit came from. A photo the app
+    // could not read stays in `pages` (spec 3.2) and is not counted.
+    const crops = (payload.crops ?? {}) as Record<string, { unit_id?: unknown; page_file?: unknown }>;
+    const filed = new Set(Object.values(crops)
+      .filter(c => typeof c?.unit_id === 'string' && typeof c?.page_file === 'string')
+      .map(c => c.page_file as string));
+    const handedIn = filed.size;
     return { ok: problems.length === 0, pages, handedIn, problems };
   }
   return { ok: problems.length === 0, pages, problems };

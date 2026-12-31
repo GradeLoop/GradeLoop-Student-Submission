@@ -162,6 +162,9 @@ export const handwrittenUnitParts = (a: GradeLoopAssignment) => a.problems.flatM
 
 const pagesWord = (n: number): string => (n === 1 ? 'page' : 'pages');
 
+/** The stop for a handwritten assignment with no page (seal 169, question 1). DRAFT wording (E107). */
+export const NO_PAGE_STOP = 'No page added. Add your pages, then download.';
+
 /**
  * Every reason the download stops, as the sentences the student reads, in page order then the
  * file's order (E196, E200 item 4):
@@ -179,6 +182,15 @@ export const handInStops = (
   const choices = a.parts ?? handwrittenChoices(a);
   const ordered = genericCropsInPageOrder(crops, pages);
   const out: string[] = [];
+  // Coordinator ruling, 31 Dec 2026 15:20 (seal 169, question 1): a handwritten assignment with no
+  // page filed under a question makes no file. Only when every unit is handwritten: a mixed file
+  // with typed answers still hands those in.
+  const allHandwritten = a.problems.every(p =>
+    (p.subsections as GradeLoopSubsection[]).every(u => u.submissionType === 'Handwritten'));
+  if (allHandwritten && ordered.length === 0) {
+    out.push(NO_PAGE_STOP);
+    return out;
+  }
   for (const crop of ordered) {
     if (chosenPartIds(crop, choices).length === 0) {
       const n = pages.findIndex(p => p.id === crop.fromPage) + 1;

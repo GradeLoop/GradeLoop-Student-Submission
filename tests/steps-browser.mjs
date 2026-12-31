@@ -33,7 +33,9 @@ import { loadModule } from './captureSet.mjs';
 
 const REPO = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const arg = (name) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : undefined; };
-const globalRequire = createRequire(process.env.NPM_GLOBAL ?? '/home/claude/.npm-global/lib/node_modules/');
+// Playwright and pdf-lib are not dependencies of the app; this test finds them where NPM_GLOBAL
+// says (a global node_modules folder), or else beside the repository. No path is written here.
+const globalRequire = createRequire(process.env.NPM_GLOBAL ?? import.meta.url);
 const { chromium } = process.env.PLAYWRIGHT_MODULE ? createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE) : globalRequire('playwright');
 const { PDFDocument, StandardFonts } = globalRequire('pdf-lib');
 
