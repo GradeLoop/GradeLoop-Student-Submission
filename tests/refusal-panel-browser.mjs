@@ -4,7 +4,7 @@
 // `WORKORDER_SS_NO_GRADER_STRINGS_AND_LOAD_ORDER_2026-09-25`, Supplements 3 and 4.
 //
 //   npx vite --port 3001            (in another terminal)
-//   node tests/refusal-panel-browser.mjs [--layout-only] [--url http://localhost:3001/GradeBridge-Student-Submission/]
+//   node tests/refusal-panel-browser.mjs [--layout-only] [--url http://localhost:3001/GradeLoop-Student-Submission/]
 //
 // **Not part of `npm test`, deliberately.** Whether a panel is on screen, and
 // whether it was scrolled there, is a fact about layout, and only a browser can
@@ -34,7 +34,7 @@ globalThis.crypto ??= webcrypto;
 const HERE = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const LAYOUT_ONLY = args.includes('--layout-only');
-const APP_URL = args.includes('--url') ? args[args.indexOf('--url') + 1] : 'http://localhost:3001/GradeBridge-Student-Submission/';
+const APP_URL = args.includes('--url') ? args[args.indexOf('--url') + 1] : 'http://localhost:3001/GradeLoop-Student-Submission/';
 /** `--screenshots <dir>`: also save what the student sees as each refusal appears. */
 const SHOTS = args.includes('--screenshots') ? args[args.indexOf('--screenshots') + 1] : null;
 // From the environment, never a literal drive path (tests/no-personal-names.mjs

@@ -44,7 +44,7 @@ export const GENERIC_WORDING = {
   /** PageUploader, on a photograph of some other sheet. Replaces the layout-mismatch sentence. */
   notTheAnswerPage:
     'This is not the answer template this assignment uses, so nothing was taken from it. ' +
-    'Write your answers on the GradeBridge answer template.',
+    'Write your answers on the GradeLoop answer template.',
 
   /** PageUploader footer. Replaces the sentence about the code in the top-right corner. */
   uploaderFooter:

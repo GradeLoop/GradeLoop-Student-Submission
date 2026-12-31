@@ -34,7 +34,7 @@ import { packageFile } from './gradeloopFixtures.mjs';
 
 const args = process.argv.slice(2);
 const opt = (name, otherwise) => (args.includes(name) ? args[args.indexOf(name) + 1] : otherwise);
-const APP_URL = opt('--url', 'http://localhost:4317/GradeBridge-Student-Submission/');
+const APP_URL = opt('--url', 'http://localhost:4317/GradeLoop-Student-Submission/');
 const RUNS = Number(opt('--runs', '10'));
 const CHROME = process.env.CHROME_PATH ?? (process.platform === 'win32'
   ? join(process.env.ProgramFiles ?? process.env.PROGRAMFILES ?? '', 'Google', 'Chrome', 'Application', 'chrome.exe')

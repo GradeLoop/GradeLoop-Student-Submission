@@ -11,7 +11,7 @@
 // The browser's cache is off throughout, so nothing passes by luck.
 //
 //   npm run build, serve dist/, then
-//   node tests/after-load-browser.mjs [--url http://localhost:4317/GradeBridge-Student-Submission/] [--heic picture.heic]
+//   node tests/after-load-browser.mjs [--url http://localhost:4317/GradeLoop-Student-Submission/] [--heic picture.heic]
 //
 // Without --heic the picture that needs the HEIC reader is left out, and the
 // run says so: it then checks only that the reader came with the page.
@@ -28,7 +28,7 @@ import JSZip from 'jszip';
 import { packageFile } from './gradeloopFixtures.mjs';
 
 const args = process.argv.slice(2);
-const APP_URL = args.includes('--url') ? args[args.indexOf('--url') + 1] : 'http://localhost:4317/GradeBridge-Student-Submission/';
+const APP_URL = args.includes('--url') ? args[args.indexOf('--url') + 1] : 'http://localhost:4317/GradeLoop-Student-Submission/';
 const CHROME = process.env.CHROME_PATH ?? (process.platform === 'win32'
   ? join(process.env.ProgramFiles ?? process.env.PROGRAMFILES ?? '', 'Google', 'Chrome', 'Application', 'chrome.exe')
   : 'google-chrome');

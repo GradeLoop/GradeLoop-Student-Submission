@@ -24,7 +24,7 @@ const check = (name, ok, detail = '') => {
 /** The page as recorded on 30 December 2026 (order B1, re-made after coordinator 0936). */
 const EXPECTED = {
   layoutId: '0019F273',
-  sha256: '37c1f19bb903c56a7ceee6ac7e8a5b9dcb755b191691497bf9ab17cf3f08dfc4',
+  sha256: '64e9ec06b6c5ea7446b89bf8f9bbbe8413b780a788e78c522fa9408daddb010c',
   fonts: {
     'LiberationSans-Regular.ttf': '8d91388f1d3604b3b8ae0e3ee2d140e50cd6122f9214514f4aca772540a4076d',
     'LiberationSans-Bold.ttf': 'ba0e0dc3f7aca5b0afbc31e800531ee43be3aa79ae35b2ef1f6470a9547765c4',

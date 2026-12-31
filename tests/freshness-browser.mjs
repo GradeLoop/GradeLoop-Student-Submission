@@ -13,7 +13,7 @@
 // the tab runs the build the host names. Synthetic pages only.
 //
 //   npm run build && npx vite preview --port 4317 --strictPort
-//   node tests/freshness-browser.mjs [--url http://localhost:4317/GradeBridge-Student-Submission/]
+//   node tests/freshness-browser.mjs [--url http://localhost:4317/GradeLoop-Student-Submission/]
 //
 // Not in `npm test`: it needs Chrome and a server.
 // =====================================================
@@ -29,7 +29,7 @@ import { GENERIC_PNG } from './captureSet.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..');
 const args = process.argv.slice(2);
-const APP_URL = args.includes('--url') ? args[args.indexOf('--url') + 1] : 'http://localhost:4317/GradeBridge-Student-Submission/';
+const APP_URL = args.includes('--url') ? args[args.indexOf('--url') + 1] : 'http://localhost:4317/GradeLoop-Student-Submission/';
 const CHROME = process.env.CHROME_PATH ?? (process.platform === 'win32'
   ? join(process.env.ProgramFiles ?? process.env.PROGRAMFILES ?? '', 'Google', 'Chrome', 'Application', 'chrome.exe')
   : 'google-chrome');

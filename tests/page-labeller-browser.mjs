@@ -29,7 +29,7 @@ import { GENERIC_PNG, loadModule } from './captureSet.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const opt = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : null);
-const APP_URL = opt('--url') ?? 'http://localhost:4317/GradeBridge-Student-Submission/';
+const APP_URL = opt('--url') ?? 'http://localhost:4317/GradeLoop-Student-Submission/';
 const SHOTS = opt('--shots');
 const PAGES = Number(opt('--pages') ?? 40);
 const CHROME = process.env.CHROME_PATH ?? (process.platform === 'win32'

@@ -30,7 +30,7 @@ import { packageFile } from './gradeloopFixtures.mjs';
 
 const args = process.argv.slice(2);
 const opt = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : null);
-const APP_URL = opt('--url') ?? 'http://localhost:4317/GradeBridge-Student-Submission/';
+const APP_URL = opt('--url') ?? 'http://localhost:4317/GradeLoop-Student-Submission/';
 const SHOTS = opt('--shots');
 const FAULTS_ONLY = args.includes('--faults-only');
 /** Draws every change this many milliseconds late, as a busy computer does. A check that then fails looked too early. */

@@ -900,7 +900,7 @@ check('App: the review\'s problem choice and tick boxes are wired to chooseGener
     'the tick handler does not tick');
 });
 check('App: generic pages are cut as the generic sheet, and re-cuts keep their labels', () => {
-  assert(/registerAndCropPage\(blob, layout, \{ generic \}\)/.test(APP), 'registration not told');
+  assert(/registerAndCropPage\(blob, layout, \{ generic(, acceptGbgen2)? \}\)/.test(APP), 'registration not told');
   assert(/crops: mergeRecutCrops\(prev\.crops, cut\)/.test(APP), 're-cut does not merge');
   assert((APP.match(/, isGeneric\);/g) ?? []).length === 3, 'not every re-registration passes isGeneric');
 });

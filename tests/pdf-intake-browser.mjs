@@ -16,7 +16,7 @@
 // chunks the way the deployed app does, so ruling 4 would be untested:
 //
 //   npm run build && npx vite preview --port 4317 --strictPort
-//   node tests/pdf-intake-browser.mjs [--url http://localhost:4317/GradeBridge-Student-Submission/]
+//   node tests/pdf-intake-browser.mjs [--url http://localhost:4317/GradeLoop-Student-Submission/]
 //
 // Not in `npm test`: it needs Chrome and a server. CHROME_PATH overrides the
 // browser, exactly as in `tests/refusal-panel-browser.mjs`.
@@ -32,7 +32,7 @@ import { loadModule, GENERIC_PNG } from './captureSet.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
-const APP_URL = args.includes('--url') ? args[args.indexOf('--url') + 1] : 'http://localhost:4317/GradeBridge-Student-Submission/';
+const APP_URL = args.includes('--url') ? args[args.indexOf('--url') + 1] : 'http://localhost:4317/GradeLoop-Student-Submission/';
 const ORIGIN = new URL(APP_URL).origin;
 const CHROME = process.env.CHROME_PATH ?? (process.platform === 'win32'
   ? join(process.env.ProgramFiles ?? process.env.PROGRAMFILES ?? '', 'Google', 'Chrome', 'Application', 'chrome.exe')

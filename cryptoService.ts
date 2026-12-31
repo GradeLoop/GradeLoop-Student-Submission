@@ -64,7 +64,7 @@ export const isEncoded = (s: string): boolean =>
 export const decryptJson = async (encoded: string): Promise<unknown> => {
   const trimmed = encoded.trim();
   if (!trimmed.startsWith(ENCODING_PREFIX)) {
-    throw new Error('Not a GradeBridge encoded file (missing gb1: prefix)');
+    throw new Error('Not an encoded assignment file (missing gb1: prefix)');
   }
 
   const key = await getCryptoKey();

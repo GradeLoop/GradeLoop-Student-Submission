@@ -35,7 +35,7 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
 console.log('\nfreshness — no download built on old code\n');
 
 const F = await loadModule('services/freshness.ts', 'fr_freshness.mjs');
-const BASE = 'https://example.test/GradeBridge-Student-Submission/';
+const BASE = 'https://example.test/GradeLoop-Student-Submission/';
 /** A fake host answering `version.json`, recording what it was asked. */
 const host = (answer) => {
   const asked = [];

@@ -1,7 +1,7 @@
 /**
  * make-gbgen2.mjs: builds the GBGEN2 answer page PDF (order B1).
  *
- *   node scripts/make-gbgen2.mjs            write public/answer-page/GradeBridge_answer_page_GBGEN2.pdf
+ *   node scripts/make-gbgen2.mjs            write public/answer-page/GradeLoop_answer_page_GBGEN2.pdf
  *   node scripts/make-gbgen2.mjs --id       print the layout id the map hashes to, and write nothing
  *
  * The PDF is built with a fixed date and file id, so the same source gives the same bytes; the

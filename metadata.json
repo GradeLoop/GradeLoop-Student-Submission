@@ -1,5 +1,5 @@
 {
-  "name": "GradeBridge AI",
+  "name": "GradeLoop Student Submission",
   "description": "A pure client-side student submission application for academic assignments. Features auto-save, local processing, and professional PDF generation.",
   "requestFramePermissions": []
 }

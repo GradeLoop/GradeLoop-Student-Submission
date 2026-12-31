@@ -49,7 +49,7 @@ export const GBGEN2_TEMPLATE_ID = 'GBGEN2';
 /** The one region, as on GBGEN1: the map's `region_id` and `part_id`. */
 export const GBGEN2_REGION_ID = 'gen';
 export const GBGEN2_PART_ID = 'generic';
-export const GBGEN2_PDF_NAME = `GradeBridge_answer_page_${GBGEN2_TEMPLATE_ID}.pdf`;
+export const GBGEN2_PDF_NAME = `GradeLoop_answer_page_${GBGEN2_TEMPLATE_ID}.pdf`;
 /**
  * The page's layout id: the first 8 hex of the SHA-256 of the map (spec 2.2). Recomputed by
  * `gbgen2LayoutId()` and held equal to this constant by the test; the generator refuses to draw
@@ -106,7 +106,7 @@ export const GBGEN2_FIELDS_STRIP_MM: RectMm = { x0: 27.0, y0: 21.0, x1: 160.0, y
 
 // ---- The printed strings ------------------------------------------------------
 
-export const GBGEN2_HEADER_TEXT = `GradeBridge   answer page   ${GBGEN2_TEMPLATE_ID}`;
+export const GBGEN2_HEADER_TEXT = `GradeLoop   answer page   ${GBGEN2_TEMPLATE_ID}`;
 export const GBGEN2_FIELDS_TEXT = 'Problem __________   Part __________   Page ______ of ______';
 /** GBGEN1's, word for word. */
 export const GBGEN2_IDENTITY_TEXT =
@@ -276,7 +276,7 @@ export const generateGbgen2 = async (fonts: Gbgen2Fonts): Promise<GeneratedGbgen
   const doc = new jsPDF({ unit: 'mm', format: [PAGE_W_MM, PAGE_H_MM], orientation: 'portrait' });
   doc.setCreationDate(GBGEN2_PDF_DATE);
   doc.setFileId(GBGEN2_PDF_FILE_ID);
-  doc.setProperties({ title: `GradeBridge answer page ${GBGEN2_TEMPLATE_ID}` });
+  doc.setProperties({ title: `GradeLoop answer page ${GBGEN2_TEMPLATE_ID}` });
   addGbgen2Fonts(doc, fonts);
   const reset = () => { doc.setLineWidth(GBGEN2_BORDER_MM); doc.setDrawColor(0); };
   reset();

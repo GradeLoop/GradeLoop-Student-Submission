@@ -135,7 +135,7 @@ if (!existsSync(distDir)) {
   // opened the link, probably in the middle of diagnosing something else.
   //
   // Asserted at the exact path the published URL resolves to, not merely
-  // somewhere under `dist/`: `base` is `/GradeBridge-Student-Submission/`, so
+  // somewhere under `dist/`: `base` is `/GradeLoop-Student-Submission/`, so
   // the page is only reachable if it sits at the root of the built output.
   const uaPage = join(distDir, 'ua.html');
   check('dist/ carries the ua.html diagnostics page at its root',
