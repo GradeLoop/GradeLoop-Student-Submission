@@ -14,7 +14,7 @@
 //   3. the Fall registration is untouched: a GBGEN1 photograph still registers through its QR
 // =====================================================
 
-import { readdirSync } from 'node:fs';
+import { readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadModule } from './captureSet.mjs';
 import { ingestLikeApp } from './realCaptures.mjs';
@@ -159,8 +159,18 @@ await check('a box where GBGEN1 has it (top at 57 mm): refused', () => {
   const r = g2.registerGbgen2Page(photograph(drawPage({ box: { x0: 12, y0: 57, x1: 203.9, y1: 257 } }), { rot: 180 }).image);
   assert(!r.usable, `${r.status} residual ${r.residualMm}`);
 });
-const fallPhotos = ['real', 'generic_page'].flatMap(d => readdirSync(join('tests', 'captures', d))
-  .filter(f => f.endsWith('.jpg')).map(f => join('tests', 'captures', d, f)));
+// `real/` is tracked and always present, so this check always runs on its photographs.
+// `generic_page/` is untracked by design (real handwriting stays out of a public
+// repository, see its MANIFEST and .gitignore): it is added when checked out, as the
+// capture gate does with `students/` and `android/`, and says so when it is not.
+const photosIn = (d) => readdirSync(join('tests', 'captures', d))
+  .filter(f => f.endsWith('.jpg')).map(f => join('tests', 'captures', d, f));
+const fallPhotos = photosIn('real');
+if (existsSync(join('tests', 'captures', 'generic_page'))) fallPhotos.push(...photosIn('generic_page'));
+else results.push('  SKIP  generic_page/ is not checked out (untracked): its photographs are not in this run');
+await check('the tracked Fall photographs in real/ are there', () => {
+  assert(fallPhotos.length >= 11, `${fallPhotos.length} found`);
+});
 await check(`the ${fallPhotos.length} Fall GBGEN1 photographs are not taken for GBGEN2`, () => {
   const taken = fallPhotos.filter(f => g2.registerGbgen2Page(ingestLikeApp(f)).usable);
   assert(taken.length === 0, taken.join(', '));
