@@ -38,8 +38,14 @@ const outDir = join(REPO, 'vendor');
 mkdirSync(outDir, { recursive: true });
 const outFile = join(outDir, 'zxingReaderWasm.ts');
 
-// Wrapped, so the file is diffable and no editor has to hold one 1.4 MB line.
-const wrapped = base64.replace(/(.{120})/g, '$1\n').trimEnd();
+// ONE string literal, not lines joined with plus signs. Until 31 December 2026 this wrote
+// 12,148 quoted 120-character chunks joined with plus signs, so the file diffed line by
+// line. That shape is a 12,000-node concatenation tree to a bundler, and esbuild's
+// cost on it is quadratic: it ran out of memory on CI twice (83ddfad, then
+// run 52982832447 on 31 December, stuck in tests/qr-decoder-tests.mjs "the built
+// bundle"). tests/captureSet.mjs works around it for its own builds; this removes
+// the cause for every build. The decoded bytes are unchanged, which
+// tests/qr-decoder-tests.mjs asserts against the installed binary.
 
 writeFileSync(outFile,
   `/**
@@ -54,7 +60,7 @@ export const ZXING_READER_WASM_SHA256 = ${JSON.stringify(sha256)};
 export const ZXING_READER_WASM_BYTES = ${bytes.length};
 
 export const ZXING_READER_WASM_BASE64 =
-${wrapped.split('\n').map(l => `  '${l}'`).join(' +\n')};
+  '${base64}';
 `);
 
 console.log(`zxing-wasm ${pkg.version}`);
