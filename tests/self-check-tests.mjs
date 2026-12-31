@@ -161,7 +161,8 @@ await checkAsync('App: the archive about to be saved is checked, and the result 
   assert(gen > 0 && chk > gen && save > chk, 'not checked between building and saving');
   // The name is `submissionArchive`'s: `.zip`, or `.bsz` for GradeLoop (tests/gradeloop-tests.mjs).
   assert(/downloadBlob\(zipBlob, archive\.fileName\);\s*if \(checked\) setSelfCheck\(checked\);/.test(APP), 'result not shown after saving');
-  assert(/<SelfCheckPanel result=\{selfCheck\}/.test(APP), 'panel not rendered');
+  // Since 31 December 2026 (T3) the panel also carries the download's words, in place of an alert.
+  assert(/<SelfCheckPanel\s+result=\{selfCheck\}/.test(APP), 'panel not rendered');
 });
 
 console.log(results.join('\n'));

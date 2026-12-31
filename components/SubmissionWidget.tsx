@@ -255,10 +255,11 @@ const SubmissionWidget: React.FC<SubmissionWidgetProps> = ({ type, id, maxImages
             </div>
           </div>
         )}
-        <div className="flex items-center gap-1.5 text-xs text-slate-500 mt-1">
+        {/* Not on GradeLoop files: they make no PDF the student sees (clarity review, finding 11). */}
+        {!gradeLoop && <div className="flex items-center gap-1.5 text-xs text-slate-500 mt-1">
           <Lightbulb className="w-3 h-3" />
           <span>Focus on your answer - PDF formatting is handled automatically.</span>
-        </div>
+        </div>}
       </div>
     );
   }
@@ -333,10 +334,10 @@ const SubmissionWidget: React.FC<SubmissionWidgetProps> = ({ type, id, maxImages
           </div>
         )}
         <div className="flex items-center justify-between text-xs text-gray-500">
-          <div className="flex items-center gap-1.5 text-slate-500">
+          {!gradeLoop && <div className="flex items-center gap-1.5 text-slate-500">
             <Lightbulb className="w-3 h-3" />
             <span>Upload clear images - the PDF is laid out for grading.</span>
-          </div>
+          </div>}
           <span>{images.length} / {plural(maxImages, 'image')} uploaded</span>
         </div>
       </div>
@@ -442,10 +443,10 @@ const SubmissionWidget: React.FC<SubmissionWidgetProps> = ({ type, id, maxImages
             </div>
           )}
           <div className="flex items-center justify-between text-xs text-gray-500">
-            <div className="flex items-center gap-1.5 text-slate-500">
+            {!gradeLoop && <div className="flex items-center gap-1.5 text-slate-500">
               <Lightbulb className="w-3 h-3" />
               <span>Upload clear images — the PDF is laid out for grading.</span>
-            </div>
+            </div>}
             <span>{images.length} / {plural(maxImages, 'image')} uploaded</span>
           </div>
         </div>

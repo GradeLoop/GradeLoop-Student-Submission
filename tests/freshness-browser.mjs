@@ -103,7 +103,7 @@ try {
   await b.waitFor(`document.querySelectorAll('input[type=file]').length > 0`, 'the app');
   await sleep(1500);
   check('the live build is this one: no banner', !(await b.evaluate(`!!document.querySelector('[data-stale-banner]')`)));
-  await b.evaluate(`[...document.querySelectorAll('button')].find(x => /I Understand/.test(x.innerText))?.click()`);
+  await b.evaluate(`[...document.querySelectorAll('button')].find(x => /I Understand|^Start$/.test(x.innerText.trim()))?.click()`);
   await sleep(400);
   await b.setFiles(`(i) => /json/.test(i.accept) && /zip/.test(i.accept)`, [GENERIC]);
   await b.waitFor(`/Your Pages/.test(document.body.innerText)`, 'the assignment');

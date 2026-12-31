@@ -63,7 +63,8 @@ import {
   submissionArchive, submissionBaseName,
 } from './services/submissionPackage';
 import PackageIncomplete from './components/PackageIncomplete';
-import SelfCheckPanel from './components/SelfCheckPanel';
+import SelfCheckPanel, { DOWNLOAD_DONE_WORDING, type DownloadDone } from './components/SelfCheckPanel';
+import GradeLoopSteps from './components/GradeLoopSteps';
 import StaleVersion from './components/StaleVersion';
 import InAppBrowserNotice from './components/InAppBrowserNotice';
 import { FRESHNESS_WORDING, type Freshness } from './services/freshness';
@@ -230,6 +231,13 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
   const [packageIncomplete, setPackageIncomplete] = useState<DownloadAcks | null>(null);
   // The app's own reading of the file it just built (Phase 1.6). Informs only.
   const [selfCheck, setSelfCheck] = useState<SelfCheckResult | null>(null);
+  /** T6: the step the GradeLoop screens show, 1 to 4. Back to 1 for each assignment loaded. */
+  const [glStep, setGlStep] = useState(1);
+  const homeFileRef = useRef<HTMLInputElement>(null);
+  /** T3: the words the download alert used to show, now in the page with the self-check. */
+  const [downloadDone, setDownloadDone] = useState<DownloadDone | null>(null);
+  /** T3: an unexpected error while building, said in the page. */
+  const [downloadError, setDownloadError] = useState<string | null>(null);
   // Phase 1.10: a newer build is live than the one in this tab. The banner is
   // set on load; the gate is set when Download is pressed, and nothing is built.
   const [staleOnLoad, setStaleOnLoad] = useState(false);
@@ -286,6 +294,7 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
   // A different assignment, or restored work, is not what the student ticked
   // for. Cleared outright rather than left to read as "an answer changed".
   useEffect(() => { setPersonalInfo(null); }, [state.assignment]);
+  useEffect(() => { setGlStep(1); }, [loadSerial]);
 
   const handlePersonalInfoChange = (checked: boolean): void => {
     if (!state.assignment || !checked) { setPersonalInfo(null); return; }
@@ -299,6 +308,7 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
 
   const goToPersonalInfoConfirmation = (): void => {
     setPersonalInfoPrompt(false);
+    if (isGradeLoop(latestState.current.assignment)) setGlStep(4);
     setState(s => (s.viewMode === 'edit' ? s : { ...s, viewMode: 'edit' }));
     // After the edit view has rendered, if it was not already showing.
     setTimeout(() => {
@@ -1637,31 +1647,34 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
       // The attempt is over, so the acknowledgements it carried expire with it.
       setGateAcks(NO_ACKS);
 
-      setStatusMessage("Submission package created — confirm the download if your browser asks.");
-      alert(
-        `Submission package created.\n\n` +
-        `File: ${archive.fileName}\n\n` +
-        `If your browser asks whether to download it, confirm. It saves wherever your ` +
-        `browser puts downloads — the Files app on a phone, the Downloads folder on a computer.\n\n` +
-        // **A handwritten submission contains no PDF**, and this sentence told
-        // every handwritten student that it did. The decision not to build one
-        // is in `submissionPackage` — `PrintView` never receives the pages or
-        // the crops, so the PDF would be the blank question paper — and this
-        // line was written before that decision and never revisited. A student
-        // who goes looking for the PDF it promises finds page photographs and
-        // concludes the download went wrong.
-        (isHandwritten
-          ? `This ZIP contains your page photographs, the answers cut from ` +
-            `them, and your submission data.\n`
-          : gradeLoop
-          ? `${GRADELOOP_WORDING.downloadContents}\n`
-          : `This ZIP contains your PDF and submission data.\n`) +
-        (gradeLoop
-          ? `${GRADELOOP_WORDING.downloadSubmit}\n\n`
-          : `Submit this ZIP file as your instructor has told you to, for example by ` +
-            `uploading it to your course's assignment page.\n\n`) +
-        `Check you have the file before you close this page.`
-      );
+      // One done panel and nothing else (clarity review, finding 4): no status line repeating it.
+      setStatusMessage('');
+      // T3 (work order of 31 December 2026): in the page, never a browser `alert`, which some
+      // browsers suppress and which an in-app browser may never show. The same words as the alert
+      // had; the first two lines in view, the rest behind "More" (bare bones, 31 Dec 13:50).
+      setDownloadDone(gradeLoop ? {
+        // GradeLoop files: the review's glossary ("file", never "ZIP" or "package"), bare bones.
+        // DRAFTS (E107) but the first line, which is GradeLoop's cleared hand-in line.
+        fileName: archive.fileName,
+        lines: [GRADELOOP_WORDING.downloadSubmit, DOWNLOAD_DONE_WORDING.doNotOpen],
+        more: [DOWNLOAD_DONE_WORDING.where],
+      } : {
+        fileName: archive.fileName,
+        lines: [
+          gradeLoop ? GRADELOOP_WORDING.downloadSubmit
+            : 'Submit this ZIP file as your instructor has told you to, for example by uploading it to your course\'s assignment page.',
+          'Check you have the file before you close this page.',
+        ],
+        more: [
+          'If your browser asks whether to download it, confirm. It saves wherever your browser puts downloads: the Files app on a phone, the Downloads folder on a computer.',
+          // **A handwritten submission contains no PDF of typed answers**: see the note this line
+          // carried in the alert, and `submissionPackage`.
+          isHandwritten
+            ? 'This ZIP contains your page photographs, the answers cut from them, and your submission data.'
+            : gradeLoop ? GRADELOOP_WORDING.downloadContents
+            : 'This ZIP contains your PDF and submission data.',
+        ],
+      });
       setTimeout(() => setStatusMessage(''), 6000);
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
@@ -1683,7 +1696,8 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
         setPackageIncomplete(ack);
       } else {
         setStatusMessage("Error generating submission.");
-        alert(`There was an error generating your submission:\n\n${msg}\n\nPlease refresh the page and try again.`);
+        // T3: in the page, never a browser `alert`; the same words.
+        setDownloadError(msg);
       }
     } finally {
       setPdfProgress({ active: false, phase: 'pdf', current: 0, total: 0 });
@@ -1699,7 +1713,7 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
   // GradeLoop: "Your submission file is complete" is about the answers as they
   // were. Once one changes, it no longer is, so it does not stay up.
   useEffect(() => {
-    if (isGradeLoop(latestState.current.assignment)) setSelfCheck(null);
+    if (isGradeLoop(latestState.current.assignment)) { setSelfCheck(null); setDownloadDone(null); }
   }, [state.submissionData]);
 
   /** What the buttons call. Zero-arg, so an event can never become the flag. */
@@ -1725,6 +1739,7 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
 
   const handleGoBackToAnswers = (): void => {
     setShortfallGate(null);
+    if (isGradeLoop(latestState.current.assignment)) setGlStep(isGradeLoopHandwritten(latestState.current.assignment) ? 2 : 3);
     setGateAcks(NO_ACKS);
     setStatusMessage('Nothing was downloaded. Your work is all still here.');
     setTimeout(() => setStatusMessage(''), 8000);
@@ -1742,6 +1757,8 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
     setUnfinished(null);
     setState(s => (s.viewMode === 'edit' ? s : { ...s, viewMode: 'edit' }));
     handleGoBackToAnswers();
+    // The answers to finish are on the Answer step.
+    setGlStep(2);
   };
 
   /**
@@ -1825,7 +1842,23 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
       )}
 
       {/* The app's reading of the file it just saved: complete, or what is wrong. */}
-      {selfCheck && <SelfCheckPanel result={selfCheck} onClose={() => setSelfCheck(null)} />}
+      {(selfCheck || downloadDone) && (
+        <SelfCheckPanel
+          result={selfCheck}
+          download={downloadDone}
+          onClose={() => { setSelfCheck(null); setDownloadDone(null); }}
+        />
+      )}
+
+      {/* T3: an unexpected error while building; nothing was saved. */}
+      {downloadError !== null && (
+        <GradeLoopPanel
+          heading="There was an error generating your submission"
+          body={downloadError}
+          items={['Please refresh the page and try again.']}
+          safe={{ label: 'Close', onClick: () => setDownloadError(null) }}
+        />
+      )}
 
       {/* The submission file could not be made whole; nothing was saved. */}
       {packageIncomplete && (
@@ -1849,7 +1882,7 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
           heading={GRADELOOP_WORDING.tooLongHeading}
           body={GRADELOOP_WORDING.tooLongBody}
           items={tooLong.map(u => GRADELOOP_WORDING.tooLongUnit(u.name, u.characters, u.limit))}
-          safe={{ label: GRADELOOP_WORDING.tooLongClose, onClick: () => setTooLong(null) }}
+          safe={{ label: GRADELOOP_WORDING.tooLongClose, onClick: () => { setTooLong(null); setGlStep(2); } }}
         />
       )}
 
@@ -1859,7 +1892,7 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
           heading={HAND_IN_STOP_WORDING.heading}
           body={HAND_IN_STOP_WORDING.body}
           items={handInStop}
-          safe={{ label: HAND_IN_STOP_WORDING.close, onClick: () => setHandInStop(null) }}
+          safe={{ label: HAND_IN_STOP_WORDING.close, onClick: () => { setHandInStop(null); setGlStep(2); } }}
         />
       )}
 
@@ -2007,10 +2040,23 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
                 </div>
 
                 <div className="flex flex-col items-center gap-3">
-                    <p className="text-sm text-gray-600 font-medium">Upload your assignment file from the sidebar, or try the demo:</p>
+                    {/* The main button opens the assignment file; the demo sits below it, in a
+                        plain style, so it is not opened by mistake (clarity review, finding 12;
+                        coordinator 31 Dec). DRAFT button words (E107). */}
+                    <input
+                      ref={homeFileRef} type="file" className="hidden" data-home-open
+                      onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void handleLoadAssignment(f); }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => homeFileRef.current?.click()}
+                      className="flex items-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-lg shadow-lg font-bold"
+                    >
+                      Open assignment file
+                    </button>
                     <button
                       onClick={handleLoadDemo}
-                      className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 text-white rounded-lg shadow-lg transition-all font-medium"
+                      className="flex items-center gap-2 px-4 py-2 text-blue-700 underline font-medium"
                     >
                       <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
@@ -2022,6 +2068,60 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
                     </p>
                   </div>
               </div>
+            ) : gradeLoop ? (
+              // Every GradeLoop file, typed and handwritten: the step-by-step screens (work order
+              // of 31 December 2026, T6; the coordinator's scope change of 13:48). The same
+              // handlers as the screens below; the Assignment Maker path never comes here.
+              <GradeLoopSteps
+                assignment={gradeLoop}
+                step={glStep}
+                onStep={setGlStep}
+                submissionData={state.submissionData}
+                answerNotice={asksForImages(gradeLoop) ? <InAppBrowserNotice gradeLoop /> : null}
+                questions={<>
+                  {state.assignment.problems.map((problem, idx) => (
+                    <ProblemRenderer
+                      key={`${loadSerial}-${idx}`}
+                      genericSheet={isGeneric}
+                      problem={problem}
+                      problemIndex={idx}
+                      submissionData={state.submissionData}
+                      onSubmissionChange={handleSubmissionChange}
+                      gradeLoop
+                      onAnswerUpdate={updateAnswer}
+                      onImagePending={trackPendingImage}
+                    />
+                  ))}
+                  {gradeLoop.reference && (
+                    <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 mb-8">
+                      <h2 className="text-lg font-bold text-slate-800 mb-3">{GRADELOOP_WORDING.referenceHeading}</h2>
+                      <div className="prose max-w-none text-gray-800">
+                        <LatexContent content={gradeLoop.reference} />
+                      </div>
+                    </div>
+                  )}
+                </>}
+                pages={state.pages}
+                pageUrls={pageUrls}
+                crops={state.crops}
+                cropUrls={cropUrls}
+                onAddPage={handleAddPage}
+                onReplacePage={handleReplacePage}
+                onRemovePage={handleRemovePage}
+                onMovePage={handleMovePage}
+                onRotatePage={handleRotatePage}
+                onLabel={handleLabelPage}
+                onReview={handleReviewCrop}
+                onRetakePage={handleRetakeGenericPage}
+                busy={cropBusy}
+                personalInfo={{
+                  confirmed: personalInfoCurrent,
+                  stale: personalInfo !== null && !personalInfoCurrent,
+                  onChange: handlePersonalInfoChange,
+                }}
+                onDownload={handleDownloadForGradescope}
+                onSaveBackup={handleExportWork}
+              />
             ) : (
               <>
                  <div className="mb-8 border-b border-gray-200 pb-6">
@@ -2110,7 +2210,6 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
                    />
                  )}
 
-                 {gradeLoop && asksForImages(gradeLoop) && <InAppBrowserNotice gradeLoop />}
 
                  <div>
                    {state.assignment.problems.map((problem, idx) => (

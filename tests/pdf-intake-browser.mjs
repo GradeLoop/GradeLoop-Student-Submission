@@ -141,7 +141,7 @@ try {
   await b.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
   await b.send('Page.navigate', { url: APP_URL });
   await b.waitFor(`document.querySelectorAll('input[type=file]').length > 0`, 'the app');
-  await b.evaluate(`[...document.querySelectorAll('button')].find(x => /I Understand/.test(x.innerText))?.click()`);
+  await b.evaluate(`[...document.querySelectorAll('button')].find(x => /I Understand|^Start$/.test(x.innerText.trim()))?.click()`);
   await sleep(400);
 
   await b.setFiles(LOADER, [GENERIC]);

@@ -395,6 +395,19 @@ console.log('\n  6. wiring, and no dialog on the download path');
       'false and would silently refuse to download');
   });
 
+  // T3 (work order of 31 December 2026): nor any alert. The words after the download, and an
+  // unexpected error, are in the page: a suppressed alert is a student told nothing.
+  check('T3: the download path, to the end of the handler, calls no alert and no confirm', () => {
+    const codeOnly = (src) => src.split(/\r?\n/)
+      .filter(line => !/^\s*(\/\/|\*|\/\*)/.test(line)).join('\n');
+    const endAt = app.indexOf('const latestDownload = useRef(runSubmissionDownload)', handlerAt);
+    assert(endAt > handlerAt, 'the end of the download handler was not found');
+    const path = codeOnly(app.slice(handlerAt, endAt));
+    assert(!/(window\.)?(alert|confirm)\s*\(/.test(path), 'a browser dialog is on the download path');
+    assert(/setDownloadDone\(/.test(path) && /setDownloadError\(msg\)/.test(path),
+      'the download words or the error are not put in the page');
+  });
+
   check('the gate is rendered in the page, not spoken by the browser', () => {
     assert(/<CompletenessGate/.test(app), 'the gate component is not rendered');
     assert(/onDownloadAnyway=\{handleDownloadAnyway\}/.test(app),
@@ -504,17 +517,18 @@ console.log('\n  7. the ZIP is described truthfully');
 
 {
   const app = readFileSync(join(REPO, 'App.tsx'), 'utf8');
-  const alertAt = app.indexOf('Submission package created.');
-  const alertEnd = app.indexOf('Check you have the file before you close this page.', alertAt);
+  // Since 31 December 2026 (T3) the words are in the page, set by `setDownloadDone`, not an alert.
+  const alertAt = app.indexOf('setDownloadDone(');
+  const alertEnd = app.indexOf('});', alertAt);
   const body = app.slice(alertAt, alertEnd);
 
-  check('the completed-download dialog branches on the input mode', () =>
-    assert(/isHandwritten[\s\S]{0,400}?This ZIP contains/.test(body),
-      'the dialog still describes one archive for both submission paths'));
+  check('the completed-download words branch on the input mode', () =>
+    assert(alertAt > 0 && /isHandwritten[\s\S]{0,400}?This ZIP contains/.test(body),
+      'the words still describe one archive for both submission paths'));
 
   check('the handwritten branch does not claim a PDF', () => {
-    const arm = /\?([\s\S]*?):/.exec(body);
-    assert(arm, `no conditional arm found in the dialog:\n${body}`);
+    const arm = /isHandwritten\s*\?\s*'([^']*)'/.exec(body);
+    assert(arm, `no handwritten arm found in the words:\n${body}`);
     assert(!/PDF/.test(arm[1]),
       `the handwritten branch still promises a PDF:\n${arm[1]}`);
     assert(/page photographs/.test(arm[1]),
@@ -522,8 +536,8 @@ console.log('\n  7. the ZIP is described truthfully');
   });
 
   check('the electronic branch still names the PDF it really carries', () =>
-    assert(/:\s*`This ZIP contains your PDF and submission data\./.test(body),
-      'the electronic dialog stopped naming its PDF'));
+    assert(/:\s*'This ZIP contains your PDF and submission data\./.test(body),
+      'the electronic words stopped naming their PDF'));
 }
 
 console.log(results.join('\n'));

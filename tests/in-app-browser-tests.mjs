@@ -493,9 +493,10 @@ check('the notice sits in the photograph step, not on the landing screen', () =>
   const uploader = readFileSync(join(REPO, 'components/PageUploader.tsx'), 'utf8');
   const app = readFileSync(join(REPO, 'App.tsx'), 'utf8');
   assert(/InAppBrowserNotice/.test(uploader), 'PageUploader does not render the notice');
-  // GradeLoop has no such step: once, above the questions, where an image is asked for.
+  // GradeLoop has no such step: once, above the questions, where an image is asked for. Since
+  // 31 December 2026 (T6) that is the Answer step of the GradeLoop step screens.
   const mounts = app.match(/.*<InAppBrowserNotice.*/g) ?? [];
-  assert(mounts.length === 1 && /gradeLoop && asksForImages\(gradeLoop\) && <InAppBrowserNotice gradeLoop \/>/.test(mounts[0]),
+  assert(mounts.length === 1 && /answerNotice=\{asksForImages\(gradeLoop\) \? <InAppBrowserNotice gradeLoop \/> : null\}/.test(mounts[0]),
     'the notice is mounted outside the photograph step');
 });
 

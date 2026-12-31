@@ -109,7 +109,12 @@ try {
     await send('DOM.setFileInputFiles', { nodeId: nodeIds[idx[n]], files });
   };
   const pickPhotos = (files) => setFiles(`e => /heic/.test(e.accept)`, 0, files);
-  const press = (label) => evaluate(`[...document.querySelectorAll('button')].find(e => e.innerText.trim() === '${label}' && e.offsetParent).click()`);
+  // The GradeLoop step screens (work order of 31 December 2026, T6): Download is on step 4, named
+  // "Download"; the backup button is "Save backup". A build without them is driven as before.
+  const press = (label) => evaluate(`(() => {
+    const names = { 'Download submission': ['Download submission', 'Download'], 'Save Backup': ['Save Backup', 'Save backup'] }['${label}'] ?? ['${label}'];
+    if (names.includes('Download')) document.querySelector('[data-step-tab="4"]')?.click();
+    [...document.querySelectorAll('button')].find(e => names.includes(e.innerText.trim()) && e.offsetParent).click(); })()`);
   const tick = () => evaluate(`(() => { const c = document.querySelector('input[type=checkbox]'); if (!c.checked) c.click(); })()`);
   /** Answers the list of empty and short answers, if it is up. */
   const anyway = () => evaluate(`document.querySelector('[data-unfinished-answers] button:last-of-type')?.click()`);
@@ -128,7 +133,7 @@ try {
       await until(`document.querySelectorAll('input[type=file]').length > 0`, 60000);
       if (clear) await evaluate('localStorage.clear()');
     }
-    await evaluate(`[...document.querySelectorAll('button')].find(x => /I Understand/.test(x.innerText))?.click()`);
+    await evaluate(`[...document.querySelectorAll('button')].find(x => /I Understand|^Start$/.test(x.innerText.trim()))?.click()`);
     await setFiles(`e => /zip/.test(e.accept)`, 0, [PACKAGE]);
     if (!await until(`document.querySelectorAll('textarea').length === 5`)) throw new Error('the assignment did not open');
     await evaluate(`(() => { const t = document.querySelector('textarea');

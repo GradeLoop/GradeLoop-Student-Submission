@@ -12,6 +12,16 @@ import { splitPdfFile } from '../services/pdfLoader';
 import { registerAndCropPage } from '../services/pageCrops';
 import { plural } from '../services/plural';
 
+/**
+ * DRAFTS (E107), the GradeLoop step screens only (`compact`), after the independent clarity
+ * review of 31 December 2026 (findings 6 and 14; the glossary: "page", "Replace").
+ */
+export const COMPACT_WORDING = {
+  pageRead: 'Page read.',
+  notReadable: 'Not readable. Retake or remove.',
+  replace: 'Replace',
+} as const;
+
 interface PageUploaderProps {
   pages: PageRef[];
   /** PageRef.id → object URL for the stored bitmap. Missing id ⇒ bitmap gone. */
@@ -33,6 +43,11 @@ interface PageUploaderProps {
    * GBGEN2 pages is not turned away as "not an answer page" (plan decision 2).
    */
   acceptGbgen2?: boolean;
+  /**
+   * The GradeLoop step screens (T6, bare bones): the explanatory paragraph, the reminder and the
+   * footer are left out; the step says what to do in one line. Absent, the uploader is as it was.
+   */
+  compact?: boolean;
 }
 
 interface Rejection {
@@ -42,7 +57,7 @@ interface Rejection {
 
 const PageUploader: React.FC<PageUploaderProps> = ({
   pages, pageUrls, onAddPage, onReplacePage, onRemovePage, onMovePage, onRotatePage,
-  genericSheet = false, acceptGbgen2 = false,
+  genericSheet = false, acceptGbgen2 = false, compact = false,
 }) => {
   const chooseRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
@@ -240,7 +255,7 @@ const PageUploader: React.FC<PageUploaderProps> = ({
 
   return (
     <section className="bg-white rounded-xl shadow-sm border border-gray-200 mb-8" aria-labelledby="pages-heading">
-      <div className="bg-slate-50 px-6 py-4 border-b border-gray-200 flex justify-between items-center gap-3 flex-wrap">
+      <div className={`bg-slate-50 px-6 py-4 border-b border-gray-200 flex justify-between items-center gap-3 flex-wrap ${compact ? 'hidden' : ''}`}>
         <h2 id="pages-heading" className="text-lg font-bold text-slate-800 flex items-center gap-2">
           <FileImage className="w-5 h-5 text-slate-500" />
           Your Pages
@@ -263,21 +278,21 @@ const PageUploader: React.FC<PageUploaderProps> = ({
         {/* Generic page only, and before any photograph: the page itself
             prints this, but one collected weeks ago may not have been read.
             One line, in addition to the confirmation before download. */}
-        {genericSheet && (
+        {genericSheet && !compact && (
           <p className="text-sm font-semibold text-slate-900 bg-amber-50 border border-amber-300 rounded-lg px-4 py-3 flex items-start gap-2">
             <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0 text-amber-600" />
             <span>{GENERIC_WORDING.noIdentityReminder}</span>
           </p>
         )}
 
-        <p className="text-sm text-gray-600">
+        {!compact && <p className="text-sm text-gray-600">
           <span className="font-semibold text-gray-800">
             Take all your photos first, then upload them together
           </span>{' '}
           — photograph every page with your phone&rsquo;s normal camera app, then choose
           &ldquo;Choose files&rdquo; and select them all at once. The in-app camera is
           there for a quick single page.
-        </p>
+        </p>}
 
         {/* --- Upload controls --- */}
         <div
@@ -355,11 +370,11 @@ const PageUploader: React.FC<PageUploaderProps> = ({
                 Choose files
               </button>
             </div>
-            <p className="text-xs text-gray-500">
+            {!compact && <p className="text-xs text-gray-500">
               JPG, PNG or HEIC — drag and drop works too. Large photos are fine; each page is
               resized for you.
-            </p>
-            <p className="text-xs text-gray-500">{PDF_WORDING.accepted}</p>
+            </p>}
+            {!compact && <p className="text-xs text-gray-500">{PDF_WORDING.accepted}</p>}
           </div>
         </div>
 
@@ -533,7 +548,7 @@ const PageUploader: React.FC<PageUploaderProps> = ({
                   </div>
 
                   <div className="p-2 space-y-2">
-                    <div className="flex items-center justify-between gap-1">
+                    <div className={`flex items-center justify-between gap-1 ${compact ? 'hidden' : ''}`}>
                       <button
                         type="button"
                         onClick={() => onMovePage(page.id, -1)}
@@ -600,7 +615,7 @@ const PageUploader: React.FC<PageUploaderProps> = ({
                             title="Choose a file instead"
                           >
                             <Upload className="w-3.5 h-3.5" />
-                            Choose file instead
+                            {compact ? COMPACT_WORDING.replace : 'Choose file instead'}
                           </button>
                         )}
                       </div>
@@ -619,13 +634,17 @@ const PageUploader: React.FC<PageUploaderProps> = ({
                       }`}>
                         {page.registration.status === 'pending'
                           ? 'Reading this page…'
+                          : compact && page.registration.status !== 'degraded'
+                            ? COMPACT_WORDING.notReadable
                           : page.registration.message
                             ?? 'This page could not be read. Retake it flat, with all four corners in frame.'}
                       </div>
                     )}
                     {url && page.registration?.status === 'ok' && (
                       <p className="text-[11px] text-green-800 bg-green-50 border border-green-200 rounded p-1.5">
-                        {genericSheet
+                        {compact
+                          ? COMPACT_WORDING.pageRead
+                          : genericSheet
                           ? GENERIC_WORDING.pageReadOk
                           : <>Read as page {page.registration.k} of {page.registration.n}.</>}
                       </p>
@@ -648,7 +667,7 @@ const PageUploader: React.FC<PageUploaderProps> = ({
           </ul>
         )}
 
-        {genericSheet ? (
+        {compact ? null : genericSheet ? (
           <p className="text-xs text-gray-500">{GENERIC_WORDING.uploaderFooter}</p>
         ) : (
         <p className="text-xs text-gray-500">

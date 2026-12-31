@@ -8,14 +8,16 @@
 // Compliance & Data Persistence".
 //
 // This searches the BUILT site, because that is what a student is served: every
-// text file Vite writes (HTML, JavaScript, CSS), libraries included. With a
-// dist/ already built it reads that; without one (as in CI, where npm test runs
-// before the build) it builds the site into a temporary folder first and reads
-// that, so the check always runs and never passes on a missing folder.
+// text file Vite writes (HTML, JavaScript, CSS), libraries included. It ALWAYS
+// builds its own copy into a temporary folder and reads that, never dist/: a
+// dist/ left from an older build would let the check pass on text the source
+// no longer has, or fail on text it has since lost (work order of 31 December
+// 2026, T4). The temporary folder is removed when the process ends, pass or
+// fail, and a thrown error removes it too.
 //
 //   node tests/no-claim-words-tests.mjs
 
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,15 +31,15 @@ const TEXT = /\.(html|js|mjs|css|json|txt|svg)$/i;
 // never rendered, and the licence requires it to stay. Anything else counts.
 const LICENCE_NOTICE = /in compliance with the License/g;
 
-let distDir = join(REPO, 'dist');
-let built = false;
-if (!existsSync(distDir)) {
+const distDir = mkdtempSync(join(tmpdir(), 'gb-claim-words-'));
+// Removed when the process ends, pass or fail, and on an error thrown anywhere below.
+const removeBuild = () => rmSync(distDir, { recursive: true, force: true });
+process.on('exit', removeBuild);
+process.on('uncaughtException', (err) => { removeBuild(); console.error(err); process.exit(1); });
+process.on('unhandledRejection', (err) => { removeBuild(); console.error(err); process.exit(1); });
+{
   const { build } = await import('vite');
-  distDir = mkdtempSync(join(tmpdir(), 'gb-claim-words-'));
-  // Removed when the process ends, pass or fail.
-  process.on('exit', () => rmSync(distDir, { recursive: true, force: true }));
   await build({ root: REPO, logLevel: 'silent', build: { outDir: distDir, emptyOutDir: true } });
-  built = true;
 }
 
 const walk = (d) => readdirSync(d).flatMap((n) => {
@@ -53,7 +55,7 @@ const check = (name, ok, detail = '') => {
   else { failed++; results.push(`  FAIL  ${name}${detail ? `\n          ${detail}` : ''}`); }
 };
 
-check(`the built site has text files to search (${files.length}, ${built ? 'built for this test' : 'from dist/'})`,
+check(`the built site has text files to search (${files.length}, built for this test, not read from dist/)`,
   files.length > 0 && files.some((f) => f.endsWith('index.html')));
 
 const hits = [];

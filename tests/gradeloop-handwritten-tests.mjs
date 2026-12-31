@@ -11,11 +11,14 @@
 //      units {answer: null} with no images_submitted, one crop per page and unit, a grouped page
 //      under each unit of its group with one page_file, unit_id beside part_id
 //   4. the photo-test copy in the app is the fixture
+//   5. the answers PDF as handed in (spec 3.4, work order of 31 Dec 2026 T1): each unit's pages,
+//      no name page; fixed_layout.pages matches; the self-check names the pages handed in (T2)
 // Invented assignments and invented pages; no photograph.
 // =====================================================
 
 import { readFileSync } from 'node:fs';
 import { loadModule } from './captureSet.mjs';
+import { bytesFor } from './packageFixtures.mjs';
 
 let passed = 0, failed = 0;
 const results = [];
@@ -31,6 +34,8 @@ const gl = await loadModule('services/gradeloopPackage.ts', 'glh_gl.mjs');
 const hw = await loadModule('services/gradeloopHandwritten.ts', 'glh_hw.mjs');
 const sub = await loadModule('services/submissionPackage.ts', 'glh_sub.mjs');
 const photo = await loadModule('services/photoTest.ts', 'glh_photo.mjs');
+const sc = await loadModule('services/selfCheck.ts', 'glh_sc.mjs');
+const pi = await loadModule('services/personalInfo.ts', 'glh_pi.mjs');
 
 const FP = 'ab'.repeat(32);
 const unit = (id, name, extra = {}) => ({ id, name, description: '.', points: 2, submissionType: 'Handwritten', ...extra });
@@ -122,6 +127,57 @@ await check('an Assignment Maker generic file is untouched: layout id kept, no u
 section('4. the photo test');
 await check('the app\'s copy of the photo-test file is the fixture', () =>
   same(photo.PHOTO_TEST_ASSIGNMENT_FILE, JSON.parse(readFileSync('tests/fixtures/gbgen2_photo_test.json', 'utf8')), 'photo test'));
+
+// =====================================================
+section('5. the answers PDF as handed in (spec 3.4; T1) and the complete line (T2)');
+/** Builds the whole archive for pages labelled as given, and reads it back as the app does. */
+const buildAll = async (assignment, labels) => {
+  const { pages, crops } = pagesLabelled(labels);
+  const blobs = {};
+  pages.forEach((p, i) => { blobs[p.id] = bytesFor(100 + i, 2000 + i); });
+  for (const c of Object.values(crops)) blobs[sub.cropBlobKey(c.regionId)] = bytesFor(300 + c.width, 1500);
+  const s = { assignment, submissionData: {}, isHandwritten: true, layoutId: '5F0B10BC', pages, crops, now: '2027-01-04T18:00:00.000Z' };
+  const built = await sub.buildSubmissionPackage({ ...s, personalInfoConfirmation: pi.confirmPersonalInfo(s) },
+    { readBlob: async (k) => blobs[k] ?? null, downsampleImage: async (u) => u });
+  const bytes = await built.zip.generateAsync({ type: 'uint8array' });
+  const pdfName = built.submissionJson.fixed_layout.file;
+  const pdf = await built.zip.file(pdfName).async('binarystring');
+  return { json: built.submissionJson, pdfPages: sc.pdfPages(pdf).count, pdf, check: await sc.checkBuiltSuitcase(bytes, true) };
+};
+/** The shape of the 31 December test run: three parts of one page each; two pages handed in. */
+const three = hw.asGenericSheet(gl.readGradeLoopPackage({ ...file(), id: 'demo-three-parts', problems: [
+  { id: 'p1', name: 'Problem 1', description: '.', subsections: [unit('q00', '1(a)'), unit('q01', '1(b)')] },
+  { id: 'p2', name: 'Problem 2', description: '.', subsections: [unit('q02', '2')] },
+] }).assignment);
+const handedIn2 = await buildAll(three, ['q00', 'q01']);
+await check('3 units, 2 pages handed in: the answers PDF has 2 pages, and fixed_layout.pages says 2', () => {
+  assert(handedIn2.pdfPages === 2, `PDF pages ${handedIn2.pdfPages}`);
+  assert(handedIn2.json.fixed_layout.pages === 2, `fixed_layout.pages ${handedIn2.json.fixed_layout.pages}`);
+});
+await check('no name page: neither "Name" nor "Student ID" is drawn', () =>
+  assert(!/\(Name\)|\(Student ID\)/.test(handedIn2.pdf), 'a name page is in the PDF'));
+await check('fixed_layout.parts: every handwritten unit with its maximum; an unanswered unit has first_page 0', () =>
+  same(handedIn2.json.fixed_layout.parts, [
+    { part_id: 'q00', allotment: 1, first_page: 1, placed: ['q00_1'], fitted: false },
+    { part_id: 'q01', allotment: 1, first_page: 2, placed: ['q01_1'], fitted: false },
+    { part_id: 'q02', allotment: 1, first_page: 0, placed: [], fitted: false },
+  ], 'parts'));
+await check('T2: the self-check reads the file as complete and names the 2 pages handed in', () => {
+  assert(handedIn2.check.ok && handedIn2.check.handedIn === 2 && handedIn2.check.pages === 2, JSON.stringify(handedIn2.check));
+  same(sc.selfCheckHeading(handedIn2.check), 'Your submission file is complete: 2 pages.', 'heading');
+});
+const grouped = await buildAll(a, ['group:g1', 'q02', 'q03', 'q03']);
+await check('a grouped page is drawn once: 4 pages handed in, 4 pages in the PDF; both parts of the group point at page 1', () => {
+  assert(grouped.pdfPages === 4 && grouped.json.fixed_layout.pages === 4, `pages ${grouped.pdfPages}`);
+  same(grouped.json.fixed_layout.parts.map(p => [p.part_id, p.first_page, p.allotment]),
+    [['q00', 1, 1], ['q01', 1, 1], ['q02', 2, 1], ['q03', 3, 3]], 'first pages');
+  assert(grouped.check.ok && grouped.check.handedIn === 4, JSON.stringify(grouped.check));
+});
+const one = await buildAll(three, ['q02']);
+await check('one page handed in: "1 page", singular', () =>
+  same(sc.selfCheckHeading(one.check), 'Your submission file is complete: 1 page.', 'heading'));
+await check('an Assignment Maker file keeps the cleared sentence on the answers PDF (Ruling 42, 7 pages)', () =>
+  same(sc.selfCheckHeading({ ok: true, pages: 7, problems: [] }), 'Your submission file is complete: 7 pages.', 'heading'));
 
 console.log('\nGradeLoop handwritten: choices, stops, Submission File (B3 to B5)\n');
 console.log(results.join('\n'));

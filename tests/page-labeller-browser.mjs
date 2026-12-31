@@ -124,7 +124,7 @@ try {
   await send('Emulation.setTouchEmulationEnabled', { enabled: true });
   await send('Page.navigate', { url: APP_URL });
   await until(`document.querySelectorAll('input[type=file]').length > 0`, 60000);
-  await evaluate(`[...document.querySelectorAll('button')].find(x => /I Understand/.test(x.innerText))?.click()`);
+  await evaluate(`[...document.querySelectorAll('button')].find(x => /I Understand|^Start$/.test(x.innerText.trim()))?.click()`);
   await pick(`e => /zip/.test(e.accept)`, [HOMEWORK]);
   await until(`/Your Pages/.test(document.body.innerText)`);
   check('with no page yet there is nothing to label', await evaluate(`!${BOX}`));

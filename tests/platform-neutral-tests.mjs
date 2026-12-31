@@ -199,6 +199,15 @@ if (rendered) {
       assert(!PLATFORM_CASED(text), (text.match(new RegExp(`.{0,60}${PLATFORM.source}.{0,60}`, 'i')) ?? [text.slice(0, 120)])[0]);
     });
   }
+  // T5 (work order of 31 December 2026): three short sentences and one button in view, under 60
+  // words; the rest behind "More" (a <details> the student opens).
+  check('T5: the welcome notice shows under 60 words before "More" is opened, three sentences and one button', () => {
+    const html = rendered.PrivacyNotice;
+    const shown = visible(html.replace(/<details[\s\S]*?<\/details>/, ' <details> More </details> ')).trim();
+    const words = shown.split(/\s+/).filter(w => /\w/.test(w)).length;
+    assert(words < 60, `${words} words in view: ${shown}`);
+    assert((html.match(/<li>/g) ?? []).length >= 3 && (html.match(/<button/g) ?? []).length === 1, 'not three sentences and one button');
+  });
   check('the privacy notice says to submit as instructed', () =>
     assert(/submit it as your instructor has told you to/.test(visible(rendered.PrivacyNotice)),
       'the replacement wording is not on the notice'));

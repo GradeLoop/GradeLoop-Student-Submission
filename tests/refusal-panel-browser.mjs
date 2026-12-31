@@ -132,7 +132,7 @@ try {
       if (vp.mobile) await b.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
       await b.send('Page.navigate', { url: APP_URL });
       await b.waitFor(`document.querySelectorAll('input[type=file]').length > 0`, 'the app', 60000);
-      await b.evaluate(`[...document.querySelectorAll('button')].find(x => /I Understand/.test(x.innerText))?.click()`);
+      await b.evaluate(`[...document.querySelectorAll('button')].find(x => /I Understand|^Start$/.test(x.innerText.trim()))?.click()`);
       await sleep(400);
 
       if (LAYOUT_ONLY) {

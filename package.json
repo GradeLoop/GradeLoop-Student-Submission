@@ -13,6 +13,7 @@
     "check:pdf-intake": "node tests/pdf-intake-browser.mjs",
     "check:freshness": "node tests/freshness-browser.mjs",
     "check:gradeloop": "node tests/gradeloop-browser.mjs",
+    "check:steps": "node tests/steps-browser.mjs",
     "captures": "node --input-type=module -e \"import { writeCaptures } from './tests/captureSet.mjs'; await writeCaptures();\"",
     "test": "node tests/run-chain.mjs",
     "make:gbgen2": "node scripts/make-gbgen2.mjs",

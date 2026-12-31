@@ -36,7 +36,7 @@ import JSZip from 'jszip';
 import { Assignment, CropRef, PageRef, SubmissionData } from '../types';
 import { AI_GRADED_TYPES } from '../constants';
 import { assertNoIdentityKeys } from './identityGuard';
-import { GEOMETRY_ID, PlacedCrop, planFixedLayout } from './fixedLayout';
+import { GEOMETRY_ID, PlacedCrop, planFixedLayout, planHandedIn } from './fixedLayout';
 import { APP_VERSION } from './appVersion';
 import { CropImage, drawFixedLayout } from './fixedLayoutPdf';
 import {
@@ -44,7 +44,7 @@ import {
   personalInfoUnconfirmedError,
 } from './personalInfo';
 import { CROP_FLAG_UNLABELLED, inkBoxJson, isGenericSheet, resolveGenericCrops } from './genericSheet';
-import { handwrittenUnitParts, isGradeLoopHandwritten, resolveGradeLoopCrops } from './gradeloopHandwritten';
+import { groupLabelOf, handedInUnits, isGradeLoopHandwritten, resolveGradeLoopCrops } from './gradeloopHandwritten';
 import {
   GRADELOOP_SUBMISSION_FORMAT, answerFileKey, answerOrNull, answersTooLong, isGradeLoop, isJpegDataUri,
 } from './gradeloopPackage';
@@ -718,10 +718,15 @@ export const buildSubmissionPackage = async (
         key: r.key,
         partId: r.part ? r.part.part_id : null,
         partPage: r.partPage,
+        ...(glHandwritten ? { pageFile: (r as { pageFile?: string | null }).pageFile ?? null } : {}),
         width: r.crop.width,
         height: r.crop.height,
       }));
-    const plan = planFixedLayout(glHandwritten ? handwrittenUnitParts(glHandwritten) : sources.assignment.parts ?? [], placed);
+    // GradeLoop's handwritten files: the pages as handed in, no name page (spec 3.4, T1).
+    // Assignment Maker files: Ruling 42's plan, unchanged.
+    const plan = glHandwritten
+      ? planHandedIn(handedInUnits(glHandwritten), placed, groupLabelOf(glHandwritten))
+      : planFixedLayout(sources.assignment.parts ?? [], placed);
     const answers = `${baseName}_answers.pdf`;
     let drawn: ReturnType<typeof drawFixedLayout>;
     try {

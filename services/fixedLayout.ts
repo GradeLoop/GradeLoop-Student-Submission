@@ -66,6 +66,12 @@ export interface PlacedCrop {
   partId: string | null;
   /** Its position among its part's pages, 1-based, as the payload reports it. */
   partPage: number;
+  /**
+   * The page photograph it was cut from (`page_file`), GradeLoop handwritten only. A page labelled
+   * with a page group gives one crop per unit of the group, all from one page; the plan below
+   * draws that page once (E194).
+   */
+  pageFile?: string | null;
   width: number;
   height: number;
 }
@@ -168,3 +174,74 @@ export const planFixedLayout = (
 /** 1 + 2 x (number of parts), which the relay checks on arrival (R7). */
 export const templateLength = (parts: readonly GenericPart[]): number =>
   1 + parts.length * PAGES_PER_PART;
+
+/** One GradeLoop handwritten unit as the plan below reads it: its id, the name shown, its page maximum. */
+export interface HandedInUnit {
+  part_id: string;
+  label: string;
+  max_pages: number;
+}
+
+/**
+ * **GradeLoop handwritten files: the pages as handed in** (Submission File spec 1.0.1, section 3.4;
+ * E187, E193; work order of 31 December 2026, T1). Ruling 42 does not apply, and there is **no
+ * name page** (André Knoesen, 31 December 2026, 13:44): GradeLoop does not read this PDF, and the
+ * name page exists only for Gradescope's template.
+ *
+ * Each unit's pages, in the file's order, one page of the PDF per page the student handed in, in
+ * the student's own order within the unit. A unit with no page has no page in the PDF and its
+ * `first_page` is 0 (H4: recorded as unanswered). A page labelled with a page group is drawn once,
+ * under the first unit of the group, labelled with the group's name; every unit of the group
+ * points `first_page` at it. Nothing is cut short: the download has already stopped on a unit over
+ * its maximum (H1), and a page is never dropped.
+ *
+ * When nothing at all was handed in, the PDF still needs a page: one, for the first unit, saying
+ * no page was submitted (the page the Fall plan draws for an empty part).
+ */
+export const planHandedIn = (
+  units: readonly HandedInUnit[],
+  crops: readonly PlacedCrop[],
+  groupLabel: (unitId: string) => string | null = () => null,
+): FixedLayoutPlan => {
+  const pages: PlannedPage[] = [];
+  const planned: FixedLayoutPlan['parts'] = [];
+  const drawnAt = new Map<string, number>();
+
+  for (const unit of units) {
+    const mine = crops
+      .filter(c => c.partId === unit.part_id)
+      .slice()
+      .sort((a, b) => a.partPage - b.partPage);
+    let first = 0;
+    mine.forEach((crop, i) => {
+      const page = crop.pageFile ?? `crop:${crop.key}`;
+      let at = drawnAt.get(page);
+      if (at === undefined) {
+        pages.push({
+          kind: 'answer',
+          partId: unit.part_id,
+          label: groupLabel(unit.part_id) ?? unit.label,
+          slot: i + 1,
+          allotment: unit.max_pages,
+          crops: [crop],
+        });
+        at = pages.length;
+        drawnAt.set(page, at);
+      }
+      if (first === 0) first = at;
+    });
+    planned.push({
+      part_id: unit.part_id,
+      allotment: unit.max_pages,
+      first_page: first,
+      placed: mine.map(c => c.key),
+      fitted: false,
+    });
+  }
+
+  if (pages.length === 0 && units.length > 0) {
+    pages.push({ kind: 'answer', partId: units[0].part_id, label: units[0].label, slot: 1, allotment: units[0].max_pages, crops: [] });
+  }
+
+  return { pages, parts: planned };
+};

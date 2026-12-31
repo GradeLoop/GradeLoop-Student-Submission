@@ -30,6 +30,13 @@ interface PageLabellerProps {
    * is no hint about ticking several parts.
    */
   oneChoice?: boolean;
+  /**
+   * The GradeLoop step screens (work order of 31 December 2026, T6): the heading and the
+   * all-done line in their words (drafts, E107), and each choice's title under its name. Absent,
+   * the labeller is as it was.
+   */
+  words?: { heading: string; done: string };
+  titles?: Record<string, string>;
 }
 
 /** A second tap sooner than this after a page appears was meant for the page before. */
@@ -37,7 +44,7 @@ const TOO_SOON_MS = 300;
 
 const NAV = 'min-h-[44px] px-4 rounded-lg text-sm font-medium flex items-center gap-2 border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 disabled:opacity-40';
 
-const PageLabeller: React.FC<PageLabellerProps> = ({ parts, problems, crops, cropUrls, pages, onLabel, oneChoice = false }) => {
+const PageLabeller: React.FC<PageLabellerProps> = ({ parts, problems, crops, cropUrls, pages, onLabel, oneChoice = false, words, titles }) => {
   const [at, setAt] = useState<string | null>(null);
   const ordered = genericCropsInPageOrder(crops, pages);
   const isOpen = (c: CropRef): boolean => chosenPartIds(c, parts).length === 0;
@@ -77,8 +84,10 @@ const PageLabeller: React.FC<PageLabellerProps> = ({ parts, problems, crops, cro
       {current && key ? (
         <>
           <div className="flex items-baseline justify-between gap-2">
-            <h2 className="text-base sm:text-lg font-bold text-slate-800">{W.labelOnePage}</h2>
-            <span className="text-sm text-gray-600 whitespace-nowrap" data-labeller-position>{index + 1} / {ordered.length}</span>
+            <h2 className="text-base sm:text-lg font-bold text-slate-800">{words ? words.heading : W.labelOnePage}</h2>
+            <span className="text-sm text-gray-600 whitespace-nowrap" data-labeller-position>
+              {words ? `Page ${pages.findIndex(p => p.id === current.fromPage) + 1}` : `${index + 1} / ${ordered.length}`}
+            </span>
           </div>
 
           <p className="mt-2 text-xs text-gray-600">{W.fieldsCaption}</p>
@@ -96,7 +105,7 @@ const PageLabeller: React.FC<PageLabellerProps> = ({ parts, problems, crops, cro
             )}
           </div>
 
-          <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={W.labelOnePage}>
+          <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={words ? words.heading : W.labelOnePage}>
             {parts.map(p => {
               const on = ticked.includes(p.part_id);
               const title = partSubsectionTitle(p, problems);
@@ -110,6 +119,7 @@ const PageLabeller: React.FC<PageLabellerProps> = ({ parts, problems, crops, cro
                   }`}
                 >
                   {oneChoice ? p.label : p.part_id}
+                  {titles?.[p.part_id] && <span className="block truncate text-xs font-normal">{titles[p.part_id]}</span>}
                   {!oneChoice && title && <span className="hidden sm:block truncate text-xs font-normal">{title}</span>}
                 </button>
               );
@@ -119,7 +129,7 @@ const PageLabeller: React.FC<PageLabellerProps> = ({ parts, problems, crops, cro
         </>
       ) : (
         <p className="flex items-center gap-2 font-medium text-green-800" role="status" data-labeller-done>
-          <CheckCircle2 className="w-5 h-5 flex-shrink-0" />{W.labelAllDone}
+          <CheckCircle2 className="w-5 h-5 flex-shrink-0" />{words ? words.done : W.labelAllDone}
         </p>
       )}
 

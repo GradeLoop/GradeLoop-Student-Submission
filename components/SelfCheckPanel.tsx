@@ -1,6 +1,6 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, RefreshCw } from 'lucide-react';
-import { SELF_CHECK_WORDING as W, SelfCheckResult } from '../services/selfCheck';
+import { SELF_CHECK_WORDING as W, SelfCheckResult, selfCheckHeading } from '../services/selfCheck';
 
 /**
  * The app's own reading of the file it has just built (Phase 1.6): complete,
@@ -8,12 +8,34 @@ import { SELF_CHECK_WORDING as W, SelfCheckResult } from '../services/selfCheck'
  * browser dialog. **It informs and never blocks**: the file has been saved
  * either way, and the relay stays the gatekeeper. See `services/selfCheck.ts`.
  */
+/**
+ * What the download alert said until 31 December 2026 (work order T3): the file's name, the lines
+ * in view, and the rest behind "More". In the page, so no browser can suppress it.
+ */
+export interface DownloadDone {
+  fileName: string;
+  lines: string[];
+  more: string[];
+}
+
 interface SelfCheckPanelProps {
-  result: SelfCheckResult;
+  /** The reading of the file; null when it could not be made (the file was saved either way). */
+  result: SelfCheckResult | null;
+  download?: DownloadDone | null;
   onClose: () => void;
 }
 
-const SelfCheckPanel: React.FC<SelfCheckPanelProps> = ({ result, onClose }) => {
+/** DRAFT (E107): the heading when the file was saved and could not be read back. The alert's own first line. */
+export const DOWNLOAD_DONE_HEADING = 'Your submission file is saved.';
+
+/** DRAFTS (E107): the done panel's lines on a GradeLoop file (clarity review, finding 4). */
+export const DOWNLOAD_DONE_WORDING = {
+  doNotOpen: 'Do not open or rename it.',
+  where: 'It is in your Downloads. On a phone, look in Files, then Downloads. If your browser asks to download it, say yes.',
+} as const;
+
+const SelfCheckPanel: React.FC<SelfCheckPanelProps> = ({ result, download = null, onClose }) => {
+  const [more, setMore] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => { headingRef.current?.focus(); }, []);
   useEffect(() => {
@@ -22,9 +44,8 @@ const SelfCheckPanel: React.FC<SelfCheckPanelProps> = ({ result, onClose }) => {
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const heading = result.ok
-    ? (result.pages !== null ? W.completeWithPages(result.pages) : W.complete)
-    : W.incomplete;
+  const heading = result ? selfCheckHeading(result) : DOWNLOAD_DONE_HEADING;
+  const ok = result ? result.ok : true;
 
   return (
     <div
@@ -32,7 +53,8 @@ const SelfCheckPanel: React.FC<SelfCheckPanelProps> = ({ result, onClose }) => {
       role="dialog"
       aria-modal="true"
       aria-labelledby="self-check-heading"
-      data-self-check={result.ok ? 'complete' : 'incomplete'}
+      data-self-check={result ? (result.ok ? 'complete' : 'incomplete') : 'unread'}
+      data-download-done={download ? download.fileName : undefined}
     >
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg">
         <div className="px-6 pt-6 pb-4">
@@ -42,18 +64,31 @@ const SelfCheckPanel: React.FC<SelfCheckPanelProps> = ({ result, onClose }) => {
             id="self-check-heading"
             className="text-lg font-bold text-slate-900 flex items-center gap-2 outline-none"
           >
-            {result.ok
+            {ok
               ? <CheckCircle2 className="w-5 h-5 text-green-600 flex-shrink-0" />
               : <RefreshCw className="w-5 h-5 text-blue-600 flex-shrink-0" />}
             {heading}
           </h2>
-          {!result.ok && (
+          {result && !result.ok && (
             // Which part is missing is not shown: minimum wording (ruling, 11 Nov
             // 15:05). It stays in `result.problems` and on the element for anyone
             // inspecting the page.
             <p className="mt-2 text-sm text-gray-700" data-self-check-problems={result.problems.join(' | ')}>
               {W.incompleteAdvice}
             </p>
+          )}
+          {download && (
+            <div className="mt-3 text-sm text-gray-700 space-y-1" data-download-words>
+              <p className="font-mono text-xs break-all">{download.fileName}</p>
+              {download.lines.map(l => <p key={l}>{l}</p>)}
+              {more
+                ? download.more.map(l => <p key={l} className="text-gray-600">{l}</p>)
+                : (
+                  <button type="button" onClick={() => setMore(true)} className="text-blue-700 underline text-sm">
+                    More
+                  </button>
+                )}
+            </div>
           )}
         </div>
         <div className="px-6 py-4 border-t border-gray-200 bg-slate-50 rounded-b-2xl flex">

@@ -149,7 +149,7 @@ const openBrowser = async (port) => {
   const open = async () => {
     await send('Page.navigate', { url: APP_URL });
     await waitFor(`document.querySelectorAll('input[type=file]').length > 0`, 'the app', 60000);
-    await evaluate(`[...document.querySelectorAll('button')].find(x => /I Understand/.test(x.innerText))?.click()`);
+    await evaluate(`[...document.querySelectorAll('button')].find(x => /I Understand|^Start$/.test(x.innerText.trim()))?.click()`);
     await sleep(300);
   };
   const shot = async (name) => {
@@ -186,7 +186,14 @@ const loadFresh = async (b) => {
   await b.open();
   await loader(b, PACKAGE);
   await b.waitFor(`document.querySelectorAll('textarea').length === 5`, 'the assignment');
+  await stepTo(b, 2);
 };
+/**
+ * The GradeLoop step screens (work order of 31 December 2026, T6): answers are typed on step 2,
+ * the box and Download are on step 4. A no-op on a build without them.
+ */
+const stepTo = (b, n) => b.evaluate(`document.querySelector('[data-step-tab="${n}"]')?.click()`);
+const DOWNLOAD = /^\s*Download( submission)?\s*$/;
 const tick = (b) => b.evaluate(`(() => { const c = document.querySelector('input[type=checkbox]'); if (!c.checked) c.click(); })()`);
 const LIST = `document.querySelector('[data-unfinished-answers]')`;
 const newFile = async (seen, ms, course = 'TEST6', each = null) => {
@@ -204,9 +211,10 @@ const download = async (b, ms = 45000, course = 'TEST6') => {
   // within a minute, so earlier submissions are cleared out of the test's folder.
   for (const n of readdirSync(downloads)) if (/\.(zip|bsz)$/.test(n)) rmSync(join(downloads, n));
   const seen = new Set(readdirSync(downloads));
+  await stepTo(b, 4);
   await tick(b);
   await sleep(200);
-  await click(b, /^\s*Download submission\s*$/);
+  await click(b, DOWNLOAD);
   // Most checks leave answers empty: "Download anyway" answers the list of them.
   return newFile(seen, ms, course, () => b.evaluate(`${LIST}?.querySelector('button:last-of-type').click()`));
 };
@@ -337,7 +345,7 @@ try {
     await sleep(300);
     check('Escape keeps the answers', await b.evaluate(`!${PANEL}`) && await typed(b, 0) === 'an hour of work');
     const seen = new Set(readdirSync(downloads));
-    await click(b, /^\s*Save Backup\s*$/);
+    await click(b, /^\s*Save [Bb]ackup\s*$/);
     const backup = join(downloads, await newFile(seen, 8000));
     check('a backup names the assignment by its fingerprint',
       JSON.parse(readFileSync(backup, 'utf8')).assignment_fingerprint === packageFile().assignment_fingerprint);
@@ -429,7 +437,7 @@ try {
     await type(b, 2, 'Invented answer.');
     await tick(b);
     await sleep(300);
-    const press = () => click(b, /^\s*Download submission\s*$/);
+    const press = async () => { await stepTo(b, 4); await click(b, DOWNLOAD); };
     const files = () => readdirSync(downloads).filter(n => /\.bsz$/.test(n));
     for (const n of files()) rmSync(join(downloads, n));
     await press();
@@ -476,10 +484,11 @@ try {
 
     // =====================================================
     console.log('  the sidebar');
+    await stepTo(b, 2);
     const side = (await b.evaluate(`document.querySelector('h1').closest('.bg-slate-900').innerText`)).replace(/\s+/g, ' ');
     check('counts are singular for one: "1 problem"', /\b1 problem\b(?!s)/.test(side) && /\b10 pts\b/.test(side) && await b.evaluate(`document.getElementById('main-scroll').innerText.includes('(1 pt)')`), side);
     check('"Open another assignment file" is a full-size button; Save Backup is on the page once', await b.evaluate(`(() => { const all = [...document.querySelectorAll('button')].filter(e => e.offsetParent); const c = all.find(e => /^\\s*Open another assignment file\\s*$/.test(e.innerText)).getBoundingClientRect();
-      return c.height >= 44 && c.width > 150 && all.filter(e => /Save Backup/.test(e.innerText)).length === 1; })()`));
+      return c.height >= 44 && c.width > 150 && all.filter(e => /Save [Bb]ackup/.test(e.innerText)).length === 1; })()`));
     check('the preview and the PDF say "(1 point)" and "(3 points)"', await b.evaluate(`(() => { const t = document.getElementById('pdf-content').textContent; return t.includes('(1 point)') && t.includes('(3 points)') && !t.includes('(1 points)'); })()`));
     check('Clear All Data is the last control of the sidebar', await b.evaluate(`/Clear All Data/.test([...document.querySelector('h1').closest('.bg-slate-900').querySelectorAll('button')].filter(e => e.offsetParent).at(-1).innerText)`));
     await b.shot('sidebar_after');
@@ -576,9 +585,10 @@ try {
     await b.shot('phone_question');
     await panelButton(b, 1);
     await sleep(400);
+    await stepTo(b, 4);
     await tick(b);
     await sleep(200);
-    await click(b, /^\s*Download submission\s*$/);
+    await click(b, DOWNLOAD);
     await b.until(`!!${LIST}`, 5000);
     check('the list of six answers and both choices fit a phone', await b.evaluate(`${LIST}.querySelectorAll('li').length === 6 && [...${LIST}.querySelectorAll('li, button')].every(e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth; })`));
     await b.shot('phone_unfinished_list');

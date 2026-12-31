@@ -48,10 +48,32 @@ export const SELF_CHECK_WORDING = {
 
 const W = SELF_CHECK_WORDING;
 
+/** DRAFT (E107, coordinator to replace): the complete line on a GradeLoop handwritten file. */
+export const HANDED_IN_COMPLETE = (n: number): string =>
+  `Your submission file is complete: ${n} ${n === 1 ? 'page' : 'pages'}.`;
+
+/**
+ * The line the student reads. On a GradeLoop handwritten file the count is the pages the student
+ * handed in (T2), drafted in the cleared sentence's own form, "Your submission file is complete: 2
+ * pages." (a draft for the coordinator, E107). Every other file keeps the cleared sentence on the
+ * answers PDF's pages, unchanged.
+ */
+export const selfCheckHeading = (result: SelfCheckResult): string => {
+  if (!result.ok) return W.incomplete;
+  if (typeof result.handedIn === 'number') return HANDED_IN_COMPLETE(result.handedIn);
+  return result.pages !== null ? W.completeWithPages(result.pages) : W.complete;
+};
+
 export interface SelfCheckResult {
   ok: boolean;
   /** Pages of the answers PDF, on the generic page; null elsewhere. */
   pages: number | null;
+  /**
+   * GradeLoop handwritten files only: the pages the student handed in, counted from the payload's
+   * `pages` list (Submission File spec 3.2), which is what the complete line names (work order of
+   * 31 December 2026, T2). Null on every other file, which keeps the cleared sentence on `pages`.
+   */
+  handedIn?: number | null;
   /** What is wrong, in the student's words. Empty when `ok`. */
   problems: string[];
 }
@@ -154,6 +176,10 @@ export const checkBuiltSuitcase = async (
         if (!allLetter) problems.push(W.notLetter);
       }
     }
+  }
+  if (payload.format === GRADELOOP_SUBMISSION_FORMAT && payload.input_mode === 'handwritten') {
+    const handedIn = Array.isArray(payload.pages) ? payload.pages.length : null;
+    return { ok: problems.length === 0, pages, handedIn, problems };
   }
   return { ok: problems.length === 0, pages, problems };
 };

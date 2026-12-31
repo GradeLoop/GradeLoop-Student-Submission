@@ -1,0 +1,145 @@
+/**
+ * gradeloopSteps.ts: what the GradeLoop step-by-step screens read off the assignment and the work.
+ *
+ * Work order of 31 December 2026 (T6, T7) and the coordinator's scope change of 13:48: one step
+ * shell for every GradeLoop file, typed and handwritten alike. (1) Your assignment, (2) Answer,
+ * (3) Check, (4) Download. Nothing here builds, changes or reads the Submission File: it only says
+ * what to hand in and counts what is there. The screens call the existing services unchanged.
+ *
+ * Every sentence here is a DRAFT for the coordinator to replace (E107), written bare bones
+ * (André Knoesen, 31 December 2026, 13:50): short heading, at most one short line per step.
+ */
+
+import type { CropRef, GenericPart, PageRef, SubmissionData } from '../types';
+import { chosenPartIds, genericCropsInPageOrder } from './genericSheet';
+import type { GradeLoopAssignment, GradeLoopSubsection } from './gradeloopPackage';
+import { handwrittenChoices, unitsOfChoice } from './gradeloopHandwritten';
+
+export type UnitKind = 'typed' | 'image' | 'typed and image' | 'handwritten';
+
+/** One unit as step 1 lists it. */
+export interface UnitToHandIn {
+  /** The `submissionData` key, `p0_s1`. */
+  key: string;
+  id: string;
+  name: string;
+  /** The problem's name, shown as the unit's title where it adds something. */
+  title: string;
+  kind: UnitKind;
+  /** Images allowed (image units), or pages allowed (handwritten units, a group's shared). */
+  max: number | null;
+}
+
+const kindOf = (u: GradeLoopSubsection): UnitKind => {
+  switch (u.submissionType) {
+    case 'Handwritten': return 'handwritten';
+    case 'Image': return 'image';
+    case 'Text and Image': return 'typed and image';
+    default: return 'typed';
+  }
+};
+
+/** Step 1: every unit, in the file's order, with what it takes. */
+export const unitsToHandIn = (a: GradeLoopAssignment): UnitToHandIn[] =>
+  a.problems.flatMap((p, pi) => (p.subsections as GradeLoopSubsection[]).map((u, si) => {
+    const kind = kindOf(u);
+    const maxImages = Number(u.maxImages);
+    return {
+      key: `p${pi}_s${si}`, id: u.id, name: u.name || p.name,
+      title: p.name && p.name !== u.name ? p.name : '',
+      kind,
+      max: kind === 'handwritten' ? (u.max_pages ?? 1)
+        : kind === 'image' || kind === 'typed and image' ? (Number.isFinite(maxImages) && maxImages > 0 ? maxImages : null)
+        : null,
+    };
+  }));
+
+/** The handwritten choices (units and page groups) with their page maximum, groups counted once. */
+export const handwrittenAllowance = (a: GradeLoopAssignment): { choices: GenericPart[]; total: number } => {
+  const choices = a.parts ?? handwrittenChoices(a);
+  const total = choices.reduce((s, c) => s + (unitsOfChoice(a, c.part_id)[0]?.max_pages ?? 1), 0);
+  return { choices, total };
+};
+
+export const hasHandwritten = (a: GradeLoopAssignment): boolean =>
+  a.problems.some(p => p.subsections.some(u => u.submissionType === 'Handwritten'));
+
+export const hasTyped = (a: GradeLoopAssignment): boolean =>
+  a.problems.some(p => p.subsections.some(u => u.submissionType !== 'Handwritten'));
+
+/** The pages in the order the student added them, each with the choice it carries (or none). */
+export const labelledPages = (
+  crops: Record<string, CropRef>, pages: PageRef[], choices: GenericPart[],
+): { crop: CropRef; page: number; choice: GenericPart | null }[] =>
+  genericCropsInPageOrder(crops, pages).map(crop => {
+    const id = chosenPartIds(crop, choices)[0];
+    return {
+      crop,
+      page: pages.findIndex(p => p.id === crop.fromPage) + 1,
+      choice: choices.find(c => c.part_id === id) ?? null,
+    };
+  });
+
+/**
+ * T7: a file with one handwritten choice labels its pages without asking. The crops still to be
+ * labelled, each with the one choice; empty when there is more than one choice.
+ */
+export const autoLabels = (
+  crops: Record<string, CropRef>, pages: PageRef[], choices: GenericPart[],
+): { key: string; partId: string }[] =>
+  choices.length !== 1 ? [] : labelledPages(crops, pages, choices)
+    .filter(p => p.choice === null)
+    .map(p => ({ key: p.crop.regionId, partId: choices[0].part_id }));
+
+/** Step 3, typed side: each typed or image unit and what it holds now. */
+export const typedAnswers = (a: GradeLoopAssignment, data: SubmissionData) =>
+  unitsToHandIn(a).filter(u => u.kind !== 'handwritten').map(u => {
+    const d = data[u.key] ?? {};
+    const text = typeof d.textAnswer === 'string' ? d.textAnswer.trim() : '';
+    const images = Array.isArray(d.imageAnswers) ? d.imageAnswers.filter(x => typeof x === 'string' && x.length > 0) : [];
+    return { ...u, text, images, empty: text === '' && images.length === 0 };
+  });
+
+const n = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`;
+
+/** DRAFTS (E107). Bare bones: a heading per step, one short line at most. */
+export const STEPS_WORDING = {
+  appName: 'GradeLoop Student Submission',
+  steps: ['Your assignment', 'Answer', 'Check', 'Download'] as const,
+  back: 'Back',
+  next: 'Next',
+  start: 'Start',
+  saveBackup: 'Save backup',
+  instructions: 'Instructions',
+  /** Step 1: one line per unit. */
+  unitLine: (u: UnitToHandIn): string => {
+    switch (u.kind) {
+      case 'handwritten': return `handwritten, up to ${n(u.max ?? 1, 'page', 'pages')}`;
+      case 'image': return u.max ? `up to ${n(u.max, 'image', 'images')}` : 'images';
+      case 'typed and image': return u.max ? `typed, and up to ${n(u.max, 'image', 'images')}` : 'typed, and images';
+      default: return 'typed';
+    }
+  },
+  /** Step 1, handwritten: the total before any page is added. */
+  pagesAllowed: (total: number): string => `Hand in up to ${n(total, 'page', 'pages')}.`,
+  /** Step 2, handwritten: the running count. More than the total is said, never blocked. */
+  pageCount: (added: number, total: number): string =>
+    `${n(added, 'page', 'pages')} added; this homework allows ${total}.`,
+  overCount: 'That is more than allowed. Remove the extra pages.',
+  addPages: 'Add pages',
+  whichQuestion: 'Which question is on this page?',
+  full: 'full',
+  everyPageLabelled: 'Every page has a question.',
+  /** Step 3. */
+  check: 'Check everything, then confirm.',
+  noAnswer: 'No answer',
+  noPage: 'No page',
+  images: (k: number): string => n(k, 'image', 'images'),
+  allLooksRight: 'All looks right',
+  flag: 'Flag',
+  flagged: 'Flagged',
+  retake: 'Retake',
+  pageN: (k: number): string => `Page ${k}`,
+  /** Step 4. */
+  download: 'Download',
+} as const;

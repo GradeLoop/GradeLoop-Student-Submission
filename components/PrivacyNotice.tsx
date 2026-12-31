@@ -1,88 +1,77 @@
 import React from 'react';
-import { ShieldCheck, Info, AlertCircle } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
+
+/** DRAFTS (E107): the welcome notice's words, for the coordinator to replace (T5). */
+export const WELCOME_WORDING = {
+  heading: 'GradeLoop Student Submission',
+  sentences: [
+    'Your work stays on this device until you hand in the file.',
+    'If you stop part way, save a backup.',
+    'Do not clear your browser while you work.',
+  ],
+  more: 'More',
+  button: 'Start',
+} as const;
 
 interface PrivacyNoticeProps {
   onAccept: () => void;
 }
 
 export const PrivacyNotice: React.FC<PrivacyNoticeProps> = ({ onAccept }) => {
+  // T5 (work order of 31 December 2026; bare bones, André Knoesen 13:50): three short sentences
+  // and one button; everything else behind "More". The three sentences, the heading and the button
+  // are DRAFTS for the coordinator (E107). What was on the notice before is under "More",
+  // unchanged in substance.
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg shadow-2xl max-w-5xl w-full max-h-[95vh] overflow-y-auto">
-        <div className="bg-gradient-to-r from-academic-800 to-academic-900 text-white p-6 rounded-t-lg">
-          <div className="flex items-center gap-3">
-            <ShieldCheck className="w-8 h-8" />
-            <div>
-              <h2 className="text-2xl font-bold">Welcome to the GradeLoop Student Submission app</h2>
-              <p className="text-blue-200 text-sm mt-1">Privacy & Data Notice</p>
-            </div>
-          </div>
-        </div>
-
-        <div className="p-6 space-y-4">
-          <div className="flex items-start gap-3 p-4 bg-green-50 border border-green-200 rounded-lg">
-            <ShieldCheck className="w-6 h-6 text-green-600 flex-shrink-0 mt-0.5" />
-            <div>
-              <h3 className="font-bold text-green-900 mb-2">100% Local Execution</h3>
-              <p className="text-green-800 text-sm">
-                This application runs entirely in your browser. No student data, answers, images, or files are ever sent to a server.
-                Your submissions remain completely private and under your control until you download your submission package.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-3 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-            <Info className="w-6 h-6 text-blue-600 flex-shrink-0 mt-0.5" />
-            <div>
-              <h3 className="font-bold text-blue-900 mb-2">Your data stays with you</h3>
-              <p className="text-blue-800 text-sm mb-2">
-                Because your work never leaves your device until you download your submission package and hand it in as your
-                instructor has told you to, your records stay under your control.
-              </p>
-              <p className="text-blue-800 text-sm">
-                Your work is automatically saved to your browser's "Local Storage". Please do not clear your
-                browser cache while working on an assignment. We strongly recommend using the "Backup" feature
-                frequently to export your work.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-3 p-4 bg-amber-50 border border-amber-200 rounded-lg">
-            <AlertCircle className="w-6 h-6 text-amber-600 flex-shrink-0 mt-0.5" />
-            <div>
-              <h3 className="font-bold text-amber-900 mb-2">Important Recommendations</h3>
-              <ul className="text-amber-800 text-sm space-y-1 list-disc list-inside">
-                <li>Export your work regularly using the "Backup" feature</li>
+      <div className="bg-white rounded-lg shadow-2xl max-w-lg w-full max-h-[95vh] overflow-y-auto" data-welcome-notice>
+        <div className="p-6 space-y-3">
+          <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
+            <ShieldCheck className="w-6 h-6 text-academic-800 flex-shrink-0" />
+            {WELCOME_WORDING.heading}
+          </h2>
+          <ul className="text-gray-800 space-y-2" data-welcome-sentences>
+            {WELCOME_WORDING.sentences.map(line => <li key={line}>{line}</li>)}
+          </ul>
+          <details className="text-sm text-gray-600">
+            <summary className="cursor-pointer text-blue-700 underline">{WELCOME_WORDING.more}</summary>
+            <div className="mt-3 space-y-3">
+              <div>
+                <h3 className="font-bold text-gray-900 mb-1">Your data stays with you</h3>
+                <p>
+                  This application runs entirely in your browser. No student data, answers, images, or files are ever sent to a server.
+                  Your work never leaves your device until you download your submission package and hand it in as your
+                  instructor has told you to.
+                </p>
+                <p className="mt-2">
+                  Your work is automatically saved to your browser's "Local Storage". Please do not clear your
+                  browser cache while working on an assignment. Use "Save Backup" often to export your work.
+                </p>
+              </div>
+              <ul className="space-y-1 list-disc list-inside">
                 <li>Use the same browser and device for consistent access to your data</li>
                 <li>Avoid using private/incognito mode as it may clear your data when closed</li>
                 <li>Download your submission package and submit it as your instructor has told you to, before the deadline</li>
               </ul>
+              <div>
+                <h3 className="font-bold text-gray-900 mb-1">Disclaimer</h3>
+                <p>
+                  This software is provided "as is", without warranty of any kind, express or implied,
+                  including but not limited to the warranties of merchantability, fitness for a particular
+                  purpose and noninfringement. Copyright © 2026 The Regents of the University of
+                  California. This application is made available under the MIT License.
+                </p>
+              </div>
+              <p className="text-xs">Provided free of charge by UC Davis</p>
             </div>
-          </div>
-
-          <div className="border-t border-gray-200 pt-4">
-            <h3 className="font-bold text-gray-900 mb-2">Disclaimer</h3>
-            <p className="text-gray-600 text-sm">
-              This software is provided "as is", without warranty of any kind, express or implied,
-              including but not limited to the warranties of merchantability, fitness for a particular
-              purpose and noninfringement. Copyright © 2026 The Regents of the University of
-              California. This application is made available under the MIT License.
-            </p>
-          </div>
-
-          <div className="border-t border-gray-200 pt-4">
-            <p className="text-gray-500 text-xs text-center">
-              Provided free of charge by <span className="font-bold text-[#00A4E4]">UC Davis</span>
-            </p>
-          </div>
+          </details>
         </div>
-
         <div className="p-4 bg-gray-50 border-t border-gray-200 rounded-b-lg">
           <button
             onClick={onAccept}
-            className="w-full bg-academic-800 text-white py-2.5 px-6 rounded-md font-medium hover:bg-academic-900 transition-colors shadow-sm"
+            className="w-full bg-academic-800 text-white py-3 px-6 rounded-md font-medium hover:bg-academic-900 transition-colors shadow-sm"
           >
-            I Understand - Continue to Submission App
+            {WELCOME_WORDING.button}
           </button>
         </div>
       </div>

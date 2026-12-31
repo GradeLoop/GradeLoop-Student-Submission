@@ -128,7 +128,7 @@ const submission = async () => {
 };
 /** Every step of a student's work, with one picture of each kind. */
 const workThrough = async () => {
-  await press(/I Understand/); await sleep(200);
+  await press(/I Understand|^Start$/); await sleep(200);
   await pick(`e => /zip/.test(e.accept)`, [PACKAGE]);
   await until(`document.querySelectorAll('textarea').length === 5`);
   await type(0, 'Invented: $V_T = \\frac{kT}{q}$ and $$\\int_0^T \\mathbf{x}\\,dt = \\sum_{n} \\mathcal{L}\\{x_n\\}$$');

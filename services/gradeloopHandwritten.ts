@@ -138,6 +138,21 @@ export const resolveGradeLoopCrops = (
   }));
 };
 
+/**
+ * The units the answers PDF is laid out by (spec 3.4): every handwritten unit, in the file's order,
+ * with its page maximum (missing means 1, E193).
+ */
+export const handedInUnits = (a: GradeLoopAssignment) => a.problems.flatMap(p =>
+  (p.subsections as GradeLoopSubsection[]).filter(u => u.submissionType === 'Handwritten')
+    .map(u => ({ part_id: u.id, label: u.name, max_pages: u.max_pages ?? 1 })));
+
+/** The group's name, "1(a) and 1(b)", for a unit in a page group; null for a unit on its own. */
+export const groupLabelOf = (a: GradeLoopAssignment) => (unitId: string): string | null => {
+  const unit = a.problems.flatMap(p => p.subsections as GradeLoopSubsection[]).find(u => u.id === unitId);
+  if (!unit || unit.page_group === undefined) return null;
+  return handwrittenChoices(a).find(c => c.part_id === groupChoiceId(unit.page_group!))?.label ?? null;
+};
+
 /** The per-unit parts the answers PDF is laid out by: every handwritten unit, in the file's order. */
 export const handwrittenUnitParts = (a: GradeLoopAssignment) => a.problems.flatMap((p, pi) =>
   (p.subsections as GradeLoopSubsection[]).filter(u => u.submissionType === 'Handwritten')
