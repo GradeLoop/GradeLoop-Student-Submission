@@ -49,6 +49,8 @@ export interface GradeLoopStepsProps {
   onRemovePage: (id: string) => void;
   onMovePage: (id: string, delta: number) => void;
   onRotatePage: (id: string) => Promise<void>;
+  /** E236: keep a page the app could not read. */
+  onKeepPage?: (id: string) => void;
   onLabel: (cropKey: string, partId: string) => void;
   onReview: (cropKey: string, review: StudentReview) => void;
   onRetakePage: (pageId: string, file: File) => Promise<void>;
@@ -192,6 +194,7 @@ const GradeLoopSteps: React.FC<GradeLoopStepsProps> = (props) => {
               onRemovePage={props.onRemovePage}
               onMovePage={props.onMovePage}
               onRotatePage={props.onRotatePage}
+              onKeepPage={props.onKeepPage}
               genericSheet
               acceptGbgen2
               compact

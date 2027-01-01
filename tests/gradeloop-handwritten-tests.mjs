@@ -186,6 +186,35 @@ await check('seal 169 q2: an unreadable photo stays in the file but is not count
   assert(withBad.check.handedIn === 2, JSON.stringify(withBad.check));
   same(sc.selfCheckHeading(withBad.check), 'Your submission file is complete: 2 pages.', 'heading');
 });
+// E236: a page the app could not read, kept by the student and filed under 1(b).
+{
+  const { pages, crops } = pagesLabelled(['q00']);
+  const kept = { id: 'kept1', file: 'page_2.jpg', width: 1650, height: 2200,
+    registration: { status: 'failed', marksFound: 1, marksDetected: ['NW'], marksDeclined: [], keptByStudent: true } };
+  pages.push(kept);
+  const rec = hw.keptPageCrop(kept, 'cap-kept');
+  crops[rec.regionId] = { ...rec, partId: 'q01', partIds: ['q01'], file: `crops/${rec.regionId}.jpg` };
+  const blobs = {};
+  pages.forEach((p, i) => { blobs[p.id] = bytesFor(100 + i, 2000 + i); });
+  for (const c of Object.values(crops)) blobs[sub.cropBlobKey(c.regionId)] = bytesFor(300 + (c.width % 500), 1500);
+  const st = { assignment: three, submissionData: {}, isHandwritten: true, layoutId: '5F0B10BC', pages, crops, now: '2027-01-04T18:00:00.000Z' };
+  const built = await sub.buildSubmissionPackage({ ...st, personalInfoConfirmation: pi.confirmPersonalInfo(st) },
+    { readBlob: async (k) => blobs[k] ?? null, downsampleImage: async (u) => u });
+  const j = built.submissionJson;
+  const check2 = await sc.checkBuiltSuitcase(await built.zip.generateAsync({ type: 'uint8array' }), true);
+  await check('E236: a kept page stays "failed", names GBGEN2 and its layout id, and says kept_by_student', () => {
+    const pg = j.pages[1];
+    assert(pg.registration === 'failed' && pg.template === 'GBGEN2' && pg.layout_id === '0019F273' && pg.kept_by_student === true, JSON.stringify(pg));
+    assert(!('kept_by_student' in j.pages[0]), 'a read page carries the field');
+  });
+  await check('E236: its whole photo is filed under the question named, as a direct capture', () => {
+    const c = j.crops.q01_1;
+    assert(c && c.unit_id === 'q01' && c.page_file === 'page_2.jpg' && c.crop_source === 'direct_capture', JSON.stringify(c));
+  });
+  await check('E236: the file is complete and counts the kept page: "2 pages"', () => {
+    assert(check2.ok && check2.handedIn === 2, JSON.stringify(check2));
+  });
+}
 const one = await buildAll(three, ['q02']);
 await check('one page handed in: "1 page", singular', () =>
   same(sc.selfCheckHeading(one.check), 'Your submission file is complete: 1 page.', 'heading'));

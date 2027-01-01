@@ -39,7 +39,7 @@ import { FitNotice, fitNoticeFromPayload } from './services/fitNotice';
 import { LayoutMapError, parseLayoutCsv } from './services/layoutMap';
 import { registerAndCropPage } from './services/pageCrops';
 import { PHOTO_TEST_ASSIGNMENT_FILE, PHOTO_TEST_QUERY } from './services/photoTest';
-import { GBGEN1_MAP_CSV, GBGEN1_MAP_NAME, HAND_IN_STOP_WORDING, asGenericSheet, handInStops, isGradeLoopHandwritten } from './services/gradeloopHandwritten';
+import { GBGEN1_MAP_CSV, GBGEN1_MAP_NAME, HAND_IN_STOP_WORDING, asGenericSheet, handInStops, isGradeLoopHandwritten, keptPageCrop } from './services/gradeloopHandwritten';
 import {
   chooseGenericProblem, fieldsUrlKey, genericCompletenessNotice, genericCoverage, genericCropRecord, isGenericSheet, labelGenericPage,
   mergeRecutCrops, toggleGenericPart,
@@ -666,6 +666,11 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
       };
     }
 
+    // A kept page's whole-photo crop (E236) goes with the photo it was made from.
+    if (generic) {
+      setState(prev => ({ ...prev, crops: Object.fromEntries(Object.entries(prev.crops).filter(([, c]) =>
+        !(c.fromPage === pageId && c.cropSource === 'direct_capture'))) }));
+    }
     setState(prev => ({
       ...prev,
       pages: prev.pages.map(page => page.id === pageId ? { ...page, registration: info } : page),
@@ -816,6 +821,27 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
       const crops = toggleGenericPart(prev.crops, key, partId, prev.assignment?.parts ?? []);
       return crops === prev.crops ? prev : { ...prev, crops };
     });
+  };
+
+  /**
+   * E236 (André Knoesen, 31 Dec 2026 15:31 to 15:34): the student keeps a page the app could not
+   * read. Its whole photograph becomes the page's one crop, with no question yet; the student
+   * names it like any other page. The page is recorded as kept (`kept_by_student`).
+   */
+  const handleKeepPage = async (pageId: string) => {
+    const page = latestState.current.pages.find(p => p.id === pageId);
+    if (!page || page.registration?.status !== 'failed') return;
+    const blob = await getPageBlob(pageId);
+    if (!blob) return;
+    const record = keptPageCrop({ ...page, bytes: blob.size }, newCaptureId());
+    await putPageBlob(cropKey(record.regionId), blob);
+    setCropUrl(record.regionId, blob);
+    setState(prev => ({
+      ...prev,
+      pages: prev.pages.map(p => p.id === pageId && p.registration
+        ? { ...p, registration: { ...p.registration, keptByStudent: true } } : p),
+      crops: { ...prev.crops, [record.regionId]: record },
+    }));
   };
 
   /** Generic sheet: one tap said which single part a page is. */
@@ -2110,6 +2136,7 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
                 onRemovePage={handleRemovePage}
                 onMovePage={handleMovePage}
                 onRotatePage={handleRotatePage}
+                onKeepPage={handleKeepPage}
                 onLabel={handleLabelPage}
                 onReview={handleReviewCrop}
                 onRetakePage={handleRetakeGenericPage}

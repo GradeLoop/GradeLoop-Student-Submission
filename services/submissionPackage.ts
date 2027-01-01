@@ -44,6 +44,7 @@ import {
   personalInfoUnconfirmedError,
 } from './personalInfo';
 import { CROP_FLAG_UNLABELLED, inkBoxJson, isGenericSheet, resolveGenericCrops } from './genericSheet';
+import { GBGEN2_LAYOUT_ID } from './gbgen2Page';
 import { groupLabelOf, handedInUnits, isGradeLoopHandwritten, resolveGradeLoopCrops } from './gradeloopHandwritten';
 import {
   GRADELOOP_SUBMISSION_FORMAT, answerFileKey, answerOrNull, answersTooLong, isGradeLoop, isJpegDataUri,
@@ -281,10 +282,17 @@ export const buildSubmissionJson = (s: SubmissionSources): Record<string, unknow
       // used every candidate near its corners.
       held_out_mm: page.registration?.heldOutMm ?? null,
       // GradeLoop (3.2): which answer page, and its layout id. The hollow mark of GBGEN2 is NW.
-      ...(gradeLoopHandwritten ? {
+      ...(gradeLoopHandwritten ? (page.registration?.keptByStudent ? {
+        // E236: a page the app could not read, kept by the student. It names the answer page the
+        // assignment uses, so GradeLoop takes it in (BUILDER 1541: a used page must name a known
+        // answer page), and records the override. `registration` stays "failed".
+        template: page.registration.template ?? 'GBGEN2',
+        layout_id: page.registration.layoutId ?? GBGEN2_LAYOUT_ID,
+        kept_by_student: true,
+      } : {
         template: page.registration?.template ?? null,
         layout_id: page.registration?.layoutId ?? null,
-      } : {}),
+      }) : {}),
     }));
     const crops: Record<string, unknown> = {};
     if (isGenericSheetSubmission(s)) {

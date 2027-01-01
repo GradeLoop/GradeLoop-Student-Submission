@@ -19,6 +19,8 @@ import { plural } from '../services/plural';
 export const COMPACT_WORDING = {
   pageRead: 'Page read.',
   notReadable: 'Not readable. Retake or remove.',
+  keep: 'Keep it',
+  kept: 'Kept as it is.',
   replace: 'Replace',
 } as const;
 
@@ -32,6 +34,8 @@ interface PageUploaderProps {
   onMovePage: (id: string, delta: number) => void;
   /** Rewrites the stored bitmap a quarter turn clockwise. */
   onRotatePage: (id: string) => Promise<void>;
+  /** GradeLoop only (E236): keep a page the app could not read, as a whole photo. */
+  onKeepPage?: (id: string) => void;
   /**
    * The generic answer page: every page is page 1 of 1 and says nothing about
    * which part it holds, so nothing here may count pages by their QR, and the
@@ -56,7 +60,7 @@ interface Rejection {
 }
 
 const PageUploader: React.FC<PageUploaderProps> = ({
-  pages, pageUrls, onAddPage, onReplacePage, onRemovePage, onMovePage, onRotatePage,
+  pages, pageUrls, onAddPage, onReplacePage, onRemovePage, onMovePage, onRotatePage, onKeepPage,
   genericSheet = false, acceptGbgen2 = false, compact = false,
 }) => {
   const chooseRef = useRef<HTMLInputElement>(null);
@@ -634,11 +638,20 @@ const PageUploader: React.FC<PageUploaderProps> = ({
                       }`}>
                         {page.registration.status === 'pending'
                           ? 'Reading this page…'
+                          : compact && page.registration.keptByStudent
+                            ? COMPACT_WORDING.kept
                           : compact && page.registration.status !== 'degraded'
                             ? COMPACT_WORDING.notReadable
                           : page.registration.message
                             ?? 'This page could not be read. Retake it flat, with all four corners in frame.'}
                       </div>
+                    )}
+                    {url && onKeepPage && page.registration?.status === 'failed' && !page.registration.keptByStudent && (
+                      <button type="button" onClick={() => onKeepPage(page.id)}
+                        className="min-h-[44px] w-full rounded border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 text-xs"
+                        data-keep-page={page.id}>
+                        {COMPACT_WORDING.keep}
+                      </button>
                     )}
                     {url && page.registration?.status === 'ok' && (
                       <p className="text-[11px] text-green-800 bg-green-50 border border-green-200 rounded p-1.5">

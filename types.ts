@@ -162,6 +162,12 @@ export interface PageRegistrationInfo {
    * Never set on an Assignment Maker file, so the Fall packages are unchanged.
    */
   template?: 'GBGEN1' | 'GBGEN2';
+  /**
+   * GradeLoop's handwritten path only: the app could not read this page and the student chose to
+   * keep it (E236, André Knoesen 31 Dec 2026 15:31 to 15:34). Its whole photograph is filed under
+   * the question the student names. Written to the file as `kept_by_student: true`.
+   */
+  keptByStudent?: boolean;
 }
 
 export interface PageRef {

@@ -16,7 +16,7 @@
  */
 
 import type { Assignment, CropRef, GenericPart, PageRef } from '../types';
-import { chosenPartIds, genericCropsInPageOrder, type ResolvedGenericCrop } from './genericSheet';
+import { chosenPartIds, genericCropRecord, genericCropsInPageOrder, type ResolvedGenericCrop } from './genericSheet';
 import type { LayoutRow } from './layoutMap';
 import { GBGEN2_DECLARED_MM, GBGEN2_LAYOUT_ID, GBGEN2_PART_ID, GBGEN2_REGION_ID, GBGEN2_TEMPLATE_ID } from './gbgen2Page';
 import { PAGE_H_MM, PAGE_W_MM, round4 } from './pageFormat';
@@ -35,6 +35,19 @@ export const GBGEN2_ROW: LayoutRow = {
   x0: round4(GBGEN2_DECLARED_MM.x0 / PAGE_W_MM), y0: round4(GBGEN2_DECLARED_MM.y0 / PAGE_H_MM),
   x1: round4(GBGEN2_DECLARED_MM.x1 / PAGE_W_MM), y1: round4(GBGEN2_DECLARED_MM.y1 / PAGE_H_MM),
 };
+
+/**
+ * E236: the crop record for a page the app could not read and the student kept. The whole
+ * photograph, since without the corner marks nothing can be cut; `direct_capture` says so to a
+ * grader (no rectangle was registered). It starts with no question, like any new page.
+ */
+export const keptPageCrop = (
+  page: { id: string; width: number; height: number; bytes?: number; warnings?: string[] }, captureId: string,
+): CropRef => ({
+  ...genericCropRecord({ row: GBGEN2_ROW, flags: [], width: page.width, height: page.height,
+    bytes: page.bytes ?? 0, inkBox: null, inkVerdict: 'uncertain' }, page.id, page.warnings ?? [], captureId),
+  cropSource: 'direct_capture',
+});
 
 /** A page group's choice id. A unit id is `q` and digits, so the two can never meet. */
 export const GROUP_CHOICE_PREFIX = 'group:';
