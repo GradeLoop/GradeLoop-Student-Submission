@@ -48,6 +48,12 @@ export const SELF_CHECK_WORDING = {
 
 const W = SELF_CHECK_WORDING;
 
+/**
+ * The incomplete line on a GradeLoop file, naming the button as shown, "Download" (coordinator 31
+ * Dec 2026, 20:55, point 4, E107). The Assignment Maker path keeps the cleared `incomplete` (freeze).
+ */
+export const GRADELOOP_INCOMPLETE = 'Press Download once more.';
+
 /** DRAFT (E107, coordinator to replace): the complete line on a GradeLoop handwritten file. */
 export const HANDED_IN_COMPLETE = (n: number): string =>
   `Your submission file is complete: ${n} ${n === 1 ? 'page' : 'pages'}.`;
@@ -58,8 +64,8 @@ export const HANDED_IN_COMPLETE = (n: number): string =>
  * pages." (a draft for the coordinator, E107). Every other file keeps the cleared sentence on the
  * answers PDF's pages, unchanged.
  */
-export const selfCheckHeading = (result: SelfCheckResult): string => {
-  if (!result.ok) return W.incomplete;
+export const selfCheckHeading = (result: SelfCheckResult, gradeLoop = false): string => {
+  if (!result.ok) return gradeLoop ? GRADELOOP_INCOMPLETE : W.incomplete;
   if (typeof result.handedIn === 'number') return HANDED_IN_COMPLETE(result.handedIn);
   return result.pages !== null ? W.completeWithPages(result.pages) : W.complete;
 };

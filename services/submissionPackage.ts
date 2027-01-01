@@ -45,6 +45,7 @@ import {
 } from './personalInfo';
 import { CROP_FLAG_UNLABELLED, inkBoxJson, isGenericSheet, resolveGenericCrops } from './genericSheet';
 import { GBGEN2_LAYOUT_ID } from './gbgen2Page';
+import { gradeLoopQualityFlags } from './qualityFlags';
 import { groupLabelOf, handedInUnits, isGradeLoopHandwritten, resolveGradeLoopCrops } from './gradeloopHandwritten';
 import {
   GRADELOOP_SUBMISSION_FORMAT, answerFileKey, answerOrNull, answersTooLong, isGradeLoop, isJpegDataUri,
@@ -322,7 +323,12 @@ export const buildSubmissionJson = (s: SubmissionSources): Record<string, unknow
           student_review: crop.review,
           // An unlabelled page is marked here as well as by its null part, so
           // anyone reading only the flags still sees it.
-          quality_flags: r.part ? crop.qualityFlags : [...crop.qualityFlags, CROP_FLAG_UNLABELLED],
+          // GradeLoop: the two quality flags with a colon (20:55 point 2, a declared output change
+          // on that path only); the Assignment Maker path writes them as before.
+          quality_flags: (() => {
+            const flags = gradeLoopHandwritten ? gradeLoopQualityFlags(crop.qualityFlags) : crop.qualityFlags;
+            return r.part ? flags : [...flags, CROP_FLAG_UNLABELLED];
+          })(),
           file: r.file,
           width: crop.width,
           height: crop.height,

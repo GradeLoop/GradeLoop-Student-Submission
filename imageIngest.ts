@@ -21,6 +21,7 @@
 // image path in SubmissionWidget.tsx / App.tsx is deliberately untouched.
 // =====================================================
 
+import { QUALITY_FLAG_BLURRY, QUALITY_FLAG_LOW_CONTRAST } from './services/qualityFlags';
 import {
   PAGE_MAX_EDGE,
   PAGE_JPEG_QUALITY,
@@ -398,7 +399,7 @@ const assessQuality = (canvas: HTMLCanvasElement): string[] => {
     };
     const spread = percentile(0.95) - percentile(0.05);
     if (spread < PAGE_CONTRAST_WARN_SPREAD) {
-      warnings.push('Low contrast — the writing may be hard to read. More even light usually fixes it.');
+      warnings.push(QUALITY_FLAG_LOW_CONTRAST);
     }
 
     // Blur: variance of the Laplacian. Sharp pen strokes produce strong
@@ -416,7 +417,7 @@ const assessQuality = (canvas: HTMLCanvasElement): string[] => {
       }
       const variance = n > 0 ? sumSq / n - (sum / n) ** 2 : 0;
       if (variance < PAGE_BLUR_WARN_VARIANCE) {
-        warnings.push('This page looks blurry — worth retaking now while you still have the paper.');
+        warnings.push(QUALITY_FLAG_BLURRY);
       }
     }
   } catch {

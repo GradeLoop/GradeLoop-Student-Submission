@@ -67,6 +67,7 @@ const FILES = [
   'tests/gradeloop-handwritten-tests.mjs',
   'tests/no-claim-words-tests.mjs',
   'tests/screen-words-tests.mjs',
+  'tests/publish-workflow-tests.mjs',
 ];
 
 const DEFAULT_LIMIT_S = 300;

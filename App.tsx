@@ -16,6 +16,7 @@ import {
 } from './types';
 import { STORAGE_KEY, PRIVACY_KEY, VERSION } from './constants';
 import { IngestedPage, blobToDataUri, dataUriToBlob, ingestPage, rotatePageBlob } from './imageIngest';
+import { gradeLoopQualityFlags } from './services/qualityFlags';
 import { downloadBlob } from './downloadFile';
 import { clearPageBlobs, deletePageBlob, getPageBlob, putPageBlob, pruneExcept, storeBlob } from './pageStore';
 import { DEMO_ASSIGNMENT, DEMO_LOADED_MESSAGE } from './demoAssignment';
@@ -28,6 +29,7 @@ import { unfinishedAnswers } from './services/unfinished';
 import FitGate from './components/FitGate';
 import PersonalInfoConfirmation, { PERSONAL_INFO_ANCHOR_ID } from './components/PersonalInfoConfirmation';
 import PersonalInfoRequired from './components/PersonalInfoRequired';
+import GradeLoopPersonalInfoRequired from './components/GradeLoopPersonalInfoRequired';
 import {
   INITIAL_PERSONAL_INFO_CONFIRMATION, PERSONAL_INFO_UNCONFIRMED, PersonalInfoConfirmation as PersonalInfoConfirmationState,
   confirmPersonalInfo, isConfirmationCurrent, newCaptureId,
@@ -147,7 +149,17 @@ interface DownloadAcks {
 
 /** DRAFT wording (E107): a backup opened with no assignment open. */
 /** The home screen's two controls (coordinator 31 Dec 18:46, E107). */
-const HOME_WORDING = { open: 'Open assignment file', demo: 'Try a demo' } as const;
+const HOME_WORDING = {
+  open: 'Open assignment file',
+  demo: 'Try a demo',
+  // The three steps of "How to Submit" (coordinator 1 Jan 2027, 09:20, E107). The home page comes
+  // before any file is open, so these are everyone's words; the numbers are drawn beside them.
+  howTo: [
+    'Open the assignment file.',
+    'Answer the questions.',
+    'Download, and hand in the .bsz file where your instructor asked.',
+  ],
+} as const;
 const BACKUP_NEEDS_ASSIGNMENT = 'Open the assignment file first, then open this backup.';
 const AUTOSAVE_FAILED =
   'Auto-save failed: this browser is out of storage. Use "Save Backup" to keep your work.';
@@ -287,6 +299,9 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
   const isGeneric = isGenericSheet(state.assignment);
   // An assignment published by GradeLoop. The same rule: null, and nothing changes.
   const gradeLoop = isGradeLoop(state.assignment) ? state.assignment : null;
+  // An Assignment Maker (Fall) file is open: what is shown only then keeps its words (freeze). The
+  // home page and side panel words of 1 Jan 2027, 09:20 (E107) are everyone's otherwise.
+  const fallOpen = !!state.assignment && !gradeLoop;
 
   // Whether the tick still covers what is on screen. Recomputed only when an
   // answer, a page or a crop actually changes (reference identity), which is
@@ -320,6 +335,10 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
     // After the edit view has rendered, if it was not already showing.
     setTimeout(() => {
       document.getElementById(PERSONAL_INFO_ANCHOR_ID)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      // A GradeLoop file: "Take me to the checkbox" puts the focus on the checkbox too (0744).
+      if (isGradeLoop(latestState.current.assignment)) {
+        document.querySelector<HTMLInputElement>(`#${PERSONAL_INFO_ANCHOR_ID} input[type="checkbox"]`)?.focus({ preventScroll: true });
+      }
     }, 50);
   };
 
@@ -729,7 +748,12 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
     }));
   }, [setCropUrl]);
 
-  const handleAddPage = async (ingested: IngestedPage) => {
+  // GradeLoop files: the two quality flags with a colon, on screen and in the file (coordinator
+  // 31 Dec 2026, 20:55, point 2). The Assignment Maker path keeps them as they are (freeze).
+  const pageFlags = (warnings: string[]): string[] => gradeLoop ? gradeLoopQualityFlags(warnings) : warnings;
+
+  const handleAddPage = async (page: IngestedPage) => {
+    const ingested = gradeLoop ? { ...page, warnings: pageFlags(page.warnings) } : page;
     const id = newPageId();
     await putPageBlob(id, ingested.blob);
     setPageUrl(id, ingested.blob);
@@ -755,7 +779,8 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
 
   // Keeps the id, so the page keeps its place in the pool and its crops are
   // re-cut into the same region slots.
-  const handleReplacePage = async (id: string, ingested: IngestedPage) => {
+  const handleReplacePage = async (id: string, page: IngestedPage) => {
+    const ingested = gradeLoop ? { ...page, warnings: pageFlags(page.warnings) } : page;
     await putPageBlob(id, ingested.blob);
     setPageUrl(id, ingested.blob);
     setState(prev => ({
@@ -1174,7 +1199,9 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
         alert(
           "Invalid Assignment File\n\n" +
           "This file is not an assignment. Open the assignment file your instructor gave you.\n\n" +
-          "If you're trying to restore your previous work, use \"Load Work\" instead."
+          (fallOpen
+            ? "If you're trying to restore your previous work, use \"Load Work\" instead."
+            : "If you're trying to restore your previous work, use \"Open backup\" instead.")
         );
       }
   };
@@ -1331,7 +1358,9 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
             "You selected an ASSIGNMENT file (used to define problems).\n\n" +
             "To restore your work, use a BACKUP file instead.\n" +
             "Backup files are named like: CourseCode_Title_backup.json\n\n" +
-            "To load an assignment, use 'Upload assignment' in the Assignment section above."
+            (fallOpen
+              ? "To load an assignment, use 'Upload assignment' in the Assignment section above."
+              : "To load an assignment, use 'Open assignment file' in the Assignment section above.")
           );
           return;
         }
@@ -1340,7 +1369,9 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
         if (!json.submission_data || !json.course_code) {
           alert(
             "Invalid backup file format.\n\n" +
-            "Make sure you're loading a backup file created by 'Save Backup'.\n" +
+            (fallOpen
+              ? "Make sure you're loading a backup file created by 'Save Backup'.\n"
+              : "Make sure you're loading a backup file created by 'Save backup'.\n") +
             "Backup files contain your answers and are named: CourseCode_Title_backup.json"
           );
           return;
@@ -1938,6 +1969,7 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
         <SelfCheckPanel
           result={selfCheck}
           download={downloadDone}
+          gradeLoop={!!gradeLoop}
           onClose={() => { setSelfCheck(null); setDownloadDone(null); }}
         />
       )}
@@ -1961,8 +1993,15 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
       )}
 
       {/* Download pressed before the personal-information box was ticked. */}
-      {personalInfoPrompt && (
+      {personalInfoPrompt && !gradeLoop && (
         <PersonalInfoRequired
+          onGoToConfirmation={goToPersonalInfoConfirmation}
+          onClose={() => setPersonalInfoPrompt(false)}
+        />
+      )}
+      {/* A GradeLoop file: the box is beside Download on step 4; the words ruled 1 Jan 07:42 (0744). */}
+      {personalInfoPrompt && gradeLoop && (
+        <GradeLoopPersonalInfoRequired
           onGoToConfirmation={goToPersonalInfoConfirmation}
           onClose={() => setPersonalInfoPrompt(false)}
         />
@@ -2124,19 +2163,19 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
                   <ol className="space-y-3 text-sm text-blue-900">
                     <li className={`flex items-start gap-3 p-2 rounded ${state.assignment ? 'bg-green-50' : 'bg-blue-100'}`}>
                       <span className={`w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center flex-shrink-0 ${state.assignment ? 'bg-green-500 text-white' : 'bg-blue-600 text-white animate-pulse'}`}>1</span>
-                      <span><strong>Load assignment</strong> - Open the assignment file your instructor gave you (or try the demo).</span>
+                      <span>{HOME_WORDING.howTo[0]}</span>
                     </li>
                     <li className="flex items-start gap-3 p-2 rounded bg-gray-50">
                       <span className="w-6 h-6 rounded-full bg-gray-400 text-white text-xs font-bold flex items-center justify-center flex-shrink-0">2</span>
-                      <span><strong>Complete your work</strong> - Fill in answers for each problem</span>
+                      <span>{HOME_WORDING.howTo[1]}</span>
                     </li>
                     <li className="flex items-start gap-3 p-2 rounded bg-gray-50">
                       <span className="w-6 h-6 rounded-full bg-gray-400 text-white text-xs font-bold flex items-center justify-center flex-shrink-0">3</span>
-                      <span><strong>Download &amp; Submit</strong> - Press <em>Download submission</em> to get one file, then hand in that file as your instructor asked.</span>
+                      <span>{HOME_WORDING.howTo[2]}</span>
                     </li>
                   </ol>
                   <div className="mt-4 p-2 bg-amber-50 border border-amber-200 rounded text-xs text-amber-800">
-                    <strong>Tip:</strong> Your work auto-saves in this browser. Use "Save Backup" to keep a copy you can restore later.
+                    <strong>Tip:</strong> Your work auto-saves in this browser. Use "Save backup" to keep a copy you can restore later.
                   </div>
                 </div>
 

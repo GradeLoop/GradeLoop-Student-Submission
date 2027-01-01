@@ -186,12 +186,13 @@ export const notAnswerPageStop = (n: number): string => `Page ${n} is not the an
 /**
  * Every reason the download stops, as the sentences the student reads, in page order then the
  * file's order (E196, E200 item 4):
- *  - H5, a registered page with no choice: "Page 3 has no part chosen. Choose its part, or remove
- *    the page." The page number is its place among the photographed pages.
- *  - H1, a unit or group over its page maximum, a group counted once per page: "Part 2(b) allows
- *    1 page; you have 2. Remove one, or move it to the part it belongs to." Over by more: "Part 2
- *    allows 3 pages; you have 5. Remove 2, or move them to the part they belong to." A group:
- *    "1(a) and 1(b) share 1 page; you have 2. ..."
+ *  - H5, a registered page with no choice: "Page 3 has no question chosen. Choose its question, or
+ *    remove the page." The page number is its place among the photographed pages.
+ *  - H1, a unit or group over its page maximum, a group counted once per page: "Question 2(b)
+ *    allows 1 page; you have 2. Remove one, or move it to the question it belongs to." Over by
+ *    more: "Question 2 allows 3 pages; you have 5. Remove 2, or move them to the question they
+ *    belong to." A group: "1(a) and 1(b) share 1 page; you have 2. ..."
+ * "question", not "part", in every one (coordinator 31 Dec 2026, 20:55, point 1, E107).
  * Fewer pages than the maximum is fine; a unit with none is the completeness check's (H4).
  */
 export const handInStops = (
@@ -219,7 +220,7 @@ export const handInStops = (
   for (const crop of ordered) {
     if (chosenPartIds(crop, choices).length === 0) {
       const n = pages.findIndex(p => p.id === crop.fromPage) + 1;
-      out.push(`Page ${n} has no part chosen. Choose its part, or remove the page.`);
+      out.push(`Page ${n} has no question chosen. Choose its question, or remove the page.`);
     }
   }
   for (const choice of choices) {
@@ -229,21 +230,22 @@ export const handInStops = (
     if (have <= max) continue;
     const over = have - max;
     const fix = over === 1
-      ? 'Remove one, or move it to the part it belongs to.'
-      : `Remove ${over}, or move them to the part they belong to.`;
+      ? 'Remove one, or move it to the question it belongs to.'
+      : `Remove ${over}, or move them to the question they belong to.`;
     out.push(choice.part_id.startsWith(GROUP_CHOICE_PREFIX)
       ? `${choice.label} share ${max} ${pagesWord(max)}; you have ${have}. ${fix}`
-      : `Part ${choice.label} allows ${max} ${pagesWord(max)}; you have ${have}. ${fix}`);
+      : `Question ${choice.label} allows ${max} ${pagesWord(max)}; you have ${have}. ${fix}`);
   }
   return out;
 };
 
 /**
  * The panel around the stops. Heading and line cleared by André Knoesen, by voice, 30 Dec 2026,
- * 18:25; the button, "Back to my pages", cleared 18:36 ("Okay, I'm clearing them").
+ * 18:25; the button, "Back to my pages", cleared 18:36 ("Okay, I'm clearing them"). The line names
+ * the button as shown, "Download" (coordinator 31 Dec 2026, 20:55, point 4, E107).
  */
 export const HAND_IN_STOP_WORDING = {
   heading: 'Nothing was downloaded yet',
-  body: 'Fix these, then press Download submission again:',
+  body: 'Fix these, then press Download again:',
   close: 'Back to my pages',
 } as const;

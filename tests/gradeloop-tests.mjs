@@ -368,8 +368,11 @@ await check('the instructions and the reference are drawn with their math', () =
 await check('the start screen has the words given, and none about a zip', () => {
   const start = app.slice(app.indexOf('How to Submit Your Assignment'), app.indexOf('{HOME_WORDING.demo}'));
   const t = textOf(start);
-  assert(t.includes('Open the assignment file your instructor gave you (or try the demo).'), 'line 1');
-  assert(t.includes('Press Download submission to get one file, then hand in that file as your instructor asked.'), 'line 2');
+  // The three steps of 1 Jan 2027, 09:20 (E107), in place of the lines of 29 December.
+  assert(app.includes("'Open the assignment file.',") && t.includes('{HOME_WORDING.howTo[0]}'), 'step 1');
+  assert(app.includes("'Answer the questions.',") && t.includes('{HOME_WORDING.howTo[1]}'), 'step 2');
+  assert(app.includes("'Download, and hand in the .bsz file where your instructor asked.',") && t.includes('{HOME_WORDING.howTo[2]}'), 'step 3');
+  assert(!t.includes('Download submission') && !t.includes('Load assignment'), 'an older line is still there');
   assert(!/\bzip\b/i.test(t), 'a zip is still named');
 });
 await check('the line under the demo button, and the one for a file that is not an assignment, are the ones given', () => {

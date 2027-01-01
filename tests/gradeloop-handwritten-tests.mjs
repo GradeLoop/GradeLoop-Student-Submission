@@ -110,14 +110,14 @@ await check('spec H3: one PDF may add the page maximums plus 10 (this file: 1 + 
 const SRC_STEPS = readFileSync('components/GradeLoopSteps.tsx', 'utf8');
 await check('spec H3: the step screen passes that limit to the uploader', () =>
   assert(/pdfMaxPages=\{pdfLimit\(total\)\}/.test(SRC_STEPS), 'the uploader is not given pdfLimit(total)'));
-await check('H5: a page with no part names the page', () =>
-  same(stops(['group:g1', '', 'q02']), ['Page 2 has no part chosen. Choose its part, or remove the page.'], 'stops'));
+await check('H5: a page with no question names the page (20:55 point 1: "question")', () =>
+  same(stops(['group:g1', '', 'q02']), ['Page 2 has no question chosen. Choose its question, or remove the page.'], 'stops'));
 await check('H1, a unit over by one: the E196 sentence', () =>
-  same(stops(['q02', 'q02']), ['Part 1(c) allows 1 page; you have 2. Remove one, or move it to the part it belongs to.'], 'stops'));
+  same(stops(['q02', 'q02']), ['Question 1(c) allows 1 page; you have 2. Remove one, or move it to the question it belongs to.'], 'stops'));
 await check('H1, a unit over by more: the E200 sentence', () =>
-  same(stops(['q03', 'q03', 'q03', 'q03', 'q03']), ['Part 2 allows 3 pages; you have 5. Remove 2, or move them to the part they belong to.'], 'stops'));
+  same(stops(['q03', 'q03', 'q03', 'q03', 'q03']), ['Question 2 allows 3 pages; you have 5. Remove 2, or move them to the question they belong to.'], 'stops'));
 await check('H1, a group, counted once per page', () =>
-  same(stops(['group:g1', 'group:g1']), ['1(a) and 1(b) share 1 page; you have 2. Remove one, or move it to the part it belongs to.'], 'stops'));
+  same(stops(['group:g1', 'group:g1']), ['1(a) and 1(b) share 1 page; you have 2. Remove one, or move it to the question it belongs to.'], 'stops'));
 
 // =====================================================
 section('3. the Submission File, section 3');
@@ -245,6 +245,47 @@ await check('one page handed in: "1 page", singular', () =>
   same(sc.selfCheckHeading(one.check), 'Your submission file is complete: 1 page.', 'heading'));
 await check('an Assignment Maker file keeps the cleared sentence on the answers PDF (Ruling 42, 7 pages)', () =>
   same(sc.selfCheckHeading({ ok: true, pages: 7, problems: [] }), 'Your submission file is complete: 7 pages.', 'heading'));
+
+// =====================================================
+section('6. the words of 20:55 points 1, 2 and 4 (E107), GradeLoop files only');
+const qf = await loadModule('services/qualityFlags.ts', 'glh_qf.mjs');
+await check('point 1: no "part" in any stop sentence on a GradeLoop file', () => {
+  const all = [
+    ...stops(['group:g1', '', 'q02']), ...stops(['q02', 'q02']), ...stops(['q03', 'q03', 'q03', 'q03', 'q03']), ...stops(['group:g1', 'group:g1']),
+  ];
+  assert(all.length === 4 && all.every(t => !/\bparts?\b/i.test(t) && /question/.test(t)), all.join(' | '));
+});
+await check('point 4: the stop panel names the button as shown: "Fix these, then press Download again:"', () =>
+  same(hw.HAND_IN_STOP_WORDING, { heading: 'Nothing was downloaded yet', body: 'Fix these, then press Download again:', close: 'Back to my pages' }, 'panel'));
+await check('point 4: an incomplete GradeLoop file says "Press Download once more."; the Assignment Maker line is kept', () => {
+  const bad = { ok: false, pages: 1, problems: ['x'] };
+  same([sc.selfCheckHeading(bad, true), sc.selfCheckHeading(bad), sc.GRADELOOP_INCOMPLETE, sc.SELF_CHECK_WORDING.incomplete],
+    ['Press Download once more.', 'Please press Download submission once more.', 'Press Download once more.', 'Please press Download submission once more.'], 'lines');
+});
+{
+  const FLAGS = [qf.QUALITY_FLAG_LOW_CONTRAST, qf.QUALITY_FLAG_BLURRY, 'another flag'];
+  const { pages, crops } = pagesLabelled(['q00', '']);
+  for (const c of Object.values(crops)) c.qualityFlags = [...FLAGS];
+  const glJson = sub.buildSubmissionJson({ assignment: three, submissionData: {}, isHandwritten: true, layoutId: '5F0B10BC', pages, crops, now: '2027-01-04T18:00:00.000Z' });
+  const fall = { ...three }; delete fall.format; delete fall.assignment_fingerprint;
+  const fallJson = sub.buildSubmissionJson({ assignment: fall, submissionData: {}, isHandwritten: true, layoutId: '5F0B10BC',
+    pages: pages.map(p => ({ ...p, registration: { ...p.registration, template: undefined } })), crops, now: '2027-01-04T18:00:00.000Z' });
+  await check('point 2 (declared output change): a GradeLoop file writes the two flags with a colon, and no em-dash', () => {
+    const written = Object.values(glJson.crops).map(c => c.quality_flags);
+    same(written[0], ['Low contrast: the writing may be hard to read. More even light usually fixes it.',
+      'This page looks blurry: worth retaking now while you still have the paper.', 'another flag'], 'labelled page');
+    assert(written[1][0].startsWith('Low contrast:') && written[1].at(-1) === 'unlabelled', JSON.stringify(written[1]));
+    assert(!JSON.stringify(glJson.crops).includes('\u2014'), 'an em-dash is in the file');
+  });
+  await check('point 2: an Assignment Maker file writes the two flags as before, byte for byte (freeze)', () => {
+    const written = Object.values(fallJson.crops).map(c => c.quality_flags);
+    same(written[0], FLAGS, 'labelled page');
+    assert(written[0][0] === 'Low contrast \u2014 the writing may be hard to read. More even light usually fixes it.'
+      && written[0][1] === 'This page looks blurry \u2014 worth retaking now while you still have the paper.', JSON.stringify(written[0]));
+  });
+  await check('point 2: the mapping is idempotent and leaves other flags alone', () =>
+    same(qf.gradeLoopQualityFlags(qf.gradeLoopQualityFlags(FLAGS)), qf.gradeLoopQualityFlags(FLAGS), 'twice'));
+}
 
 console.log('\nGradeLoop handwritten: choices, stops, Submission File (B3 to B5)\n');
 console.log(results.join('\n'));

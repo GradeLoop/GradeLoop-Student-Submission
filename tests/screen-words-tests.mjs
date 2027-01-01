@@ -43,6 +43,10 @@ const FILES = {
   done: src('components/SelfCheckPanel.tsx'),
   stops: src('services/gradeloopHandwritten.ts'),
   refusal: src('components/PersonalInfoRequired.tsx'),
+  glRefusal: src('components/GradeLoopPersonalInfoRequired.tsx'),
+  side: src('components/Sidebar.tsx'),
+  selfCheck: src('services/selfCheck.ts'),
+  flags: src('services/qualityFlags.ts'),
 };
 const has = (file, text) => FILES[file].includes(text);
 
@@ -55,6 +59,15 @@ const ROWS = [
   ['Welcome', 'Start', has('welcome', "button: 'Start'")],
   ['Home', 'Open assignment file', has('app', "open: 'Open assignment file'") && has('app', '{HOME_WORDING.open}')],
   ['Home', 'Try a demo (a text link)', has('app', "demo: 'Try a demo'") && has('app', '{HOME_WORDING.demo}')],
+  // Coordinator 1 Jan 2027, 09:20 (E107), after ONBOARDING 0755 and 0812.
+  ['Home, How to Submit', '1. Open the assignment file. 2. Answer the questions. 3. Download, and hand in the .bsz file where your instructor asked.',
+    has('app', "'Open the assignment file.',\n    'Answer the questions.',\n    'Download, and hand in the .bsz file where your instructor asked.',")
+    && [0, 1, 2].every(i => has('app', `{HOME_WORDING.howTo[${i}]}`))],
+  ['Home, tip', 'Save backup', has('app', 'Use "Save backup" to keep a copy')],
+  ['Side panel', 'Open assignment file', has('side', "open: 'Open assignment file'") && has('side', '{SIDE_PANEL_WORDING.open}')],
+  ['Side panel', 'Try a demo (a text link)', has('side', "demo: 'Try a demo'") && has('side', '{SIDE_PANEL_WORDING.demo}') && has('side', 'underline"\n                data-side-demo')],
+  ['Side panel', 'Open backup, in place of Load Work (Load Work kept with an Assignment Maker file open)',
+    has('side', "openBackup: 'Open backup'") && has('side', "{fallOpen ? 'Load Work' : SIDE_PANEL_WORDING.openBackup}")],
   ['Step bar', 'Your assignment / Answer / Check / Download', JSON.stringify(W.steps) === JSON.stringify(['Your assignment', 'Answer', 'Check', 'Download'])],
   ['Step bar', 'Back, Next, Save backup, Instructions', W.back === 'Back' && W.next === 'Next' && W.saveBackup === 'Save backup' && W.instructions === 'Instructions'],
   ['Step 1', 'Hand in up to 2 pages.', W.pagesAllowed(2) === 'Hand in up to 2 pages.'],
@@ -87,8 +100,18 @@ const ROWS = [
   ['Step 3', 'Check your answers and pages.', W.check === 'Check your answers and pages.'],
   ['Step 3', 'No answer / No page / 2 images', W.noAnswer === 'No answer' && W.noPage === 'No page' && W.images(2) === '2 images'],
   ['Step 3', 'All looks right / Flag / Flagged / Retake', W.allLooksRight === 'All looks right' && W.flag === 'Flag' && W.flagged === 'Flagged' && W.retake === 'Retake'],
-  // Held: the refusal is pi-1 approved text, byte-identical to c72450e (generic-sheet-tests.mjs).
-  ['Step 4 (held for a ruling)', 'Take me to the box, until "Take me to the checkbox" is ruled against pi-1', has('refusal', 'Take me to the box')],
+  // Ruled 1 Jan 2027, 07:42 (0744): on a GradeLoop file the refusal says where the checkbox is. The
+  // Assignment Maker path keeps pi-1, byte-identical to c72450e (generic-sheet-tests.mjs section 6).
+  ['Step 4, the refusal on a GradeLoop file', 'Next to the Download button there is a checkbox. Tick it only if none of your answers shows your name, student ID or email.',
+    has('glRefusal', "'Nothing was downloaded yet. Next to the Download button there is a checkbox. Tick it only if '\n    + 'none of your answers shows your name, student ID or email. Tick it, then press Download again.'")],
+  ['Step 4, the refusal on a GradeLoop file', 'Take me to the checkbox', has('glRefusal', "go: 'Take me to the checkbox'") && has('app', '<GradeLoopPersonalInfoRequired')],
+  ['Step 4, the refusal, Assignment Maker file', 'Take me to the box (pi-1, unchanged)', has('refusal', 'Take me to the box') && has('app', '{personalInfoPrompt && !gradeLoop && (\n        <PersonalInfoRequired')],
+  // Coordinator 31 Dec 2026, 20:55, points 1 and 4, GradeLoop files only.
+  ['Download stopped', 'Page 3 has no question chosen. Choose its question, or remove the page.', has('stops', '`Page ${n} has no question chosen. Choose its question, or remove the page.`')],
+  ['Download stopped', 'Question 2(b) allows 1 page; you have 2. Remove one, or move it to the question it belongs to.',
+    has('stops', '`Question ${choice.label} allows ${max} ${pagesWord(max)}; you have ${have}. ${fix}`') && has('stops', "'Remove one, or move it to the question it belongs to.'")],
+  ['Download stopped', 'Fix these, then press Download again:', has('stops', "body: 'Fix these, then press Download again:'")],
+  ['Done panel, incomplete', 'Press Download once more.', has('selfCheck', "GRADELOOP_INCOMPLETE = 'Press Download once more.'") && has('done', 'selfCheckHeading(result, gradeLoop)')],
   ['Done panel', 'Your submission file is saved: <file name>.', has('done', 'saved: (fileName: string): string => `Your submission file is saved: ${fileName}.`')
     && has('app', 'heading: DOWNLOAD_DONE_WORDING.saved(archive.fileName)')],
   ['Done panel', 'It has your 2 pages. / It has your 1 page.', has('done', "hasPages: (n: number): string => `It has your ${n} ${n === 1 ? 'page' : 'pages'}.`")],
@@ -104,6 +127,14 @@ const DRAFTS = [
   ['welcome', 'If you stop part way, save a backup.'],
   ['welcome', 'Do not clear your browser while you work.'],
   ['app', 'Try Demo Assignment'],
+  ['side', 'Try Demo Assignment'],
+  ['side', 'Upload assignment'],
+  ['app', 'Open the assignment file your instructor gave you (or try the demo).'],
+  ['app', 'Fill in answers for each problem'],
+  ['glRefusal', 'Below your answers there is a box'],
+  ['glRefusal', 'Take me to the box<'],
+  ['stops', 'no part chosen'],
+  ['stops', 'Fix these, then press Download submission again:'],
   ['uploader', 'Kept as it is.'],
   ['done', 'It is in your Downloads.'],
   ['done', 'look in Files, then Downloads'],
@@ -123,7 +154,8 @@ check('draft "Not readable. Retake or remove." only for a page of another sheet'
 // ---------- finding 17: no em-dash in a student's words ----------
 console.log('\n  no em-dash in a string a student is shown (review finding 17)\n');
 // These go into the submission file as a page's quality flags, so they are what a grader reads
-// too: changing them is an output change, held for a ruling.
+// too. On a GradeLoop file they are written with a colon (20:55 point 2, a declared output change);
+// the Assignment Maker path keeps them as they are (freeze), so the dash stays in the source.
 const IN_THE_FILE = [
   'Low contrast \u2014 the writing may be hard to read.',
   'This page looks blurry \u2014 worth retaking now',
@@ -161,7 +193,10 @@ for (const f of tracked) {
   visit(sf);
 }
 check('no em-dash in a student-facing string, either path', real.length === 0, real.join('\n          '));
-check('the two quality-flag lines are still the only ones held', IN_THE_FILE.every(s => src('imageIngest.ts').includes(s)));
+check('the two quality-flag lines are still the only ones held', IN_THE_FILE.every(s => src('services/qualityFlags.ts').includes(s)));
+check('on a GradeLoop file the two quality flags have a colon (20:55 point 2)',
+  has('flags', "'Low contrast: the writing may be hard to read. More even light usually fixes it.'")
+    && has('flags', "'This page looks blurry: worth retaking now while you still have the paper.'"));
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -24,6 +24,8 @@ interface SelfCheckPanelProps {
   /** The reading of the file; null when it could not be made (the file was saved either way). */
   result: SelfCheckResult | null;
   download?: DownloadDone | null;
+  /** A GradeLoop file: the incomplete line names the button as shown, "Download". */
+  gradeLoop?: boolean;
   onClose: () => void;
 }
 
@@ -38,7 +40,7 @@ export const DOWNLOAD_DONE_WORDING = {
   where: 'It is in Downloads. On a phone, open Files, then Downloads.',
 } as const;
 
-const SelfCheckPanel: React.FC<SelfCheckPanelProps> = ({ result, download = null, onClose }) => {
+const SelfCheckPanel: React.FC<SelfCheckPanelProps> = ({ result, download = null, gradeLoop = false, onClose }) => {
   const [more, setMore] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => { headingRef.current?.focus(); }, []);
@@ -50,7 +52,7 @@ const SelfCheckPanel: React.FC<SelfCheckPanelProps> = ({ result, download = null
 
   // A GradeLoop file names itself in the heading, unless it did not read back complete.
   const heading = download?.heading && (!result || result.ok) ? download.heading
-    : result ? selfCheckHeading(result) : DOWNLOAD_DONE_HEADING;
+    : result ? selfCheckHeading(result, gradeLoop) : DOWNLOAD_DONE_HEADING;
   const ok = result ? result.ok : true;
 
   return (
@@ -73,7 +75,11 @@ const SelfCheckPanel: React.FC<SelfCheckPanelProps> = ({ result, download = null
             {ok
               ? <CheckCircle2 className="w-5 h-5 text-green-600 flex-shrink-0" />
               : <RefreshCw className="w-5 h-5 text-blue-600 flex-shrink-0" />}
-            {heading}
+            {/* A GradeLoop heading names the file, a long word with no spaces: it wraps inside the
+                panel and stays readable on a 390-pixel phone (coordinator 1 Jan 2027, 09:20). */}
+            {gradeLoop
+              ? <span data-self-check-title style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{heading}</span>
+              : heading}
           </h2>
           {result && !result.ok && (
             // Which part is missing is not shown: minimum wording (ruling, 11 Nov

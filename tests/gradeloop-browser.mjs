@@ -511,7 +511,8 @@ try {
 
     // =====================================================
     console.log('  the same file, chosen again');
-    const UPLOAD = /^\s*Upload assignment\s*$/, CHANGE = /^\s*Open another assignment file\s*$/, LOAD_WORK = /^\s*Load Work\s*$/, CLEAR_ALL = /Clear All Data/;
+    // Side panel words of 1 Jan 2027, 09:20 (E107): "Open assignment file" and "Open backup".
+    const UPLOAD = /^\s*Open assignment file\s*$/, CHANGE = /^\s*Open another assignment file\s*$/, LOAD_WORK = /^\s*Open backup\s*$/, CLEAR_ALL = /Clear All Data/;
     const fields = (n) => `document.querySelectorAll('textarea').length === ${n}`;
     const afresh = async () => { await b.open(); await b.evaluate(`localStorage.clear()`); await b.open(); };
     await afresh();
@@ -550,8 +551,9 @@ try {
     await b.evaluate(`localStorage.clear()`);
     await b.open();
     const start = (await b.evaluate(`document.getElementById('main-scroll').innerText`)).replace(/\s+/g, ' ');
-    check('the start screen has the two lines given, and names no zip', start.includes('Open the assignment file your instructor gave you (or try the demo).')
-      && start.includes('Press Download submission to get one file, then hand in that file as your instructor asked.') && !/\bzip\b/i.test(start), start);
+    check('the start screen has the three steps given (1 Jan 09:20), and names no zip', start.includes('Open the assignment file.')
+      && start.includes('Answer the questions.') && start.includes('Download, and hand in the .bsz file where your instructor asked.')
+      && !start.includes('Download submission') && !/\bzip\b/i.test(start), start);
     await b.shot('start_screen');
     check('the line under the demo button is the one given', start.includes('Try a sample homework with typed answers, math and photos.'));
     await loader(b, NOT_ONE);

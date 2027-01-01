@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Upload, FileJson, RefreshCw, Trash2, ArrowLeft, Sparkles, HelpCircle } from 'lucide-react';
+import { Upload, FileJson, RefreshCw, Trash2, ArrowLeft, HelpCircle } from 'lucide-react';
 import { AppState } from '../types';
 import { VERSION } from '../constants';
 import { isGradeLoop } from '../services/gradeloopPackage';
@@ -23,6 +23,17 @@ interface SidebarProps {
   afterContentOnPhone?: boolean;
 }
 
+/**
+ * The side panel's words (coordinator 1 Jan 2027, 09:20, E107, after ONBOARDING `0755`, `0812`).
+ * Shown before any file is open, so they are everyone's; "Open backup" pairs with "Save backup".
+ * With an Assignment Maker file open the backup button keeps "Load Work" (freeze).
+ */
+export const SIDE_PANEL_WORDING = {
+  open: 'Open assignment file',
+  demo: 'Try a demo',
+  openBackup: 'Open backup',
+} as const;
+
 const Sidebar: React.FC<SidebarProps> = ({
   state,
   onLoadAssignment,
@@ -34,6 +45,8 @@ const Sidebar: React.FC<SidebarProps> = ({
   statusMessage,
   afterContentOnPhone = false,
 }) => {
+  // An Assignment Maker (Fall) file is open: what is shown only then keeps its words (freeze).
+  const fallOpen = !!state.assignment && !isGradeLoop(state.assignment);
   const assignmentInputRef = useRef<HTMLInputElement>(null);
   const workInputRef = useRef<HTMLInputElement>(null);
   const [showLatexHelp, setShowLatexHelp] = useState(false);
@@ -110,7 +123,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                 className="w-full flex items-center justify-center gap-2 p-4 border-2 border-dashed border-slate-600 rounded-lg hover:border-blue-500 hover:bg-slate-800 transition-all text-slate-300 group"
               >
                 <Upload className="w-5 h-5 group-hover:text-blue-400" />
-                <span className="text-sm font-medium">Upload assignment</span>
+                <span className="text-sm font-medium">{SIDE_PANEL_WORDING.open}</span>
               </button>
 
               <div className="flex items-center gap-2">
@@ -119,12 +132,14 @@ const Sidebar: React.FC<SidebarProps> = ({
                 <div className="flex-1 h-px bg-slate-700"></div>
               </div>
 
+              {/* The demo as a text link, as on the home page (coordinator 1 Jan 2027, 09:20, E107). */}
               <button
+                type="button"
                 onClick={onLoadDemo}
-                className="w-full flex items-center justify-center gap-2 p-3 bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 rounded-lg transition-all text-white group shadow-lg"
+                className="w-full px-2 py-2 text-sm font-medium text-blue-300 hover:text-blue-200 underline"
+                data-side-demo
               >
-                <Sparkles className="w-4 h-4" />
-                <span className="text-sm font-medium">Try Demo Assignment</span>
+                {SIDE_PANEL_WORDING.demo}
               </button>
               <p className="text-[10px] text-slate-500 text-center">
                 No file needed - explore all features instantly
@@ -157,7 +172,7 @@ const Sidebar: React.FC<SidebarProps> = ({
            <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest">Data Management</h3>
            {/* Save Backup is in the bar at the bottom of the page, and only there. */}
            <button onClick={handleWorkClick} className="w-full flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-700 p-2 rounded border border-slate-700 text-xs transition-colors text-slate-200">
-              <FileJson className="w-4 h-4" /> Load Work
+              <FileJson className="w-4 h-4" /> {fallOpen ? 'Load Work' : SIDE_PANEL_WORDING.openBackup}
            </button>
            <input type="file" ref={workInputRef} onClick={(e) => emptyFirst(e.currentTarget)} onChange={(e) => pick(e.target, onLoadWork)} accept=".json" className="hidden" />
         </div>

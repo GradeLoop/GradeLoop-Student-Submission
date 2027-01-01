@@ -165,7 +165,15 @@ const run = async (label, assignmentFile, drive, opts = {}) => {
   const welcome = (await page.locator('[data-welcome-sentences]').innerText()).trim().split(/\n+/);
   await tap(page.locator('[data-welcome-notice] button', { hasText: 'Start' }));
   const home = { demo: (await page.locator('[data-home-demo]').innerText()).trim(),
-    open: (await page.locator('button', { hasText: 'Open assignment file' }).count()) };
+    open: (await page.locator('button', { hasText: 'Open assignment file' }).count()),
+    // The home page and side panel before any file is open (coordinator 1 Jan 2027, 09:20, E107).
+    ...(await page.evaluate(() => {
+      const shown = [...document.querySelectorAll('button')].filter(e => e.offsetParent).map(e => e.innerText.trim());
+      const steps = [...document.querySelectorAll('#main-scroll ol li')].map(li => li.innerText.replace(/\s+/g, ' ').trim());
+      const side = document.querySelector('[data-side-demo]');
+      return { buttons: shown, howTo: steps, sideDemo: side ? side.innerText.trim() : null,
+        sideDemoIsLink: !!side && getComputedStyle(side).textDecorationLine.includes('underline'), text: document.body.innerText };
+    })) };
   await pick(page.locator('input[data-home-open]'), assignmentFile);
   await page.waitForSelector('[data-gradeloop-steps]');
   await countStep(1);
@@ -200,13 +208,22 @@ const run = async (label, assignmentFile, drive, opts = {}) => {
   await countStep(4);
   const box = page.locator('[data-step-panel="4"] input[type="checkbox"]');
   const preTicked = await box.isChecked();
-  let refusalButton = null;
+  let refusalButton = null, refusalText = null, refusalFocus = null;
   if (opts.refusal) {
     // Download before the checkbox: refused in the page, with its one way on.
     await tap(page.locator('[data-step-download]'));
     const go = page.locator('[aria-labelledby="personal-info-required-heading"] button').first();
     refusalButton = (await go.innerText()).trim();
+    refusalText = (await page.locator('[aria-labelledby="personal-info-required-heading"] p').innerText()).trim();
     await tap(go);
+    // 0744: the button takes the student to the checkbox and puts the focus on it.
+    await page.waitForTimeout(400);
+    refusalFocus = await page.evaluate(() => {
+      const el = document.activeElement;
+      const r = el?.getBoundingClientRect();
+      return { checkbox: !!el && el.matches('[data-step-panel="4"] input[type="checkbox"]'),
+        inView: !!r && r.bottom > 0 && r.top < window.innerHeight, refusalGone: !document.querySelector('[aria-labelledby="personal-info-required-heading"]') };
+    });
   }
   await tap(box);
   const [download] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), tap(page.locator('[data-step-download]'))])
@@ -218,6 +235,16 @@ const run = async (label, assignmentFile, drive, opts = {}) => {
   await download.saveAs(bsz);
   await page.waitForSelector('[data-self-check]', { timeout: 60000 });
   const heading = (await page.locator('#self-check-heading').innerText()).trim();
+  // The long file name wraps inside the panel at 390 pixels (coordinator 1 Jan 2027, 09:20).
+  const headingFit = await page.evaluate(() => {
+    const h = document.getElementById('self-check-heading');
+    const panel = h.closest('[data-self-check] > div');
+    const hr = h.getBoundingClientRect(), pr = panel.getBoundingClientRect();
+    const title = h.querySelector('[data-self-check-title]');
+    const tr = title ? title.getBoundingClientRect() : hr;
+    return { viewport: window.innerWidth, inside: tr.left >= pr.left - 0.5 && tr.right <= pr.right + 0.5 && pr.right <= window.innerWidth + 0.5,
+      noOverflow: h.scrollWidth <= h.clientWidth + 1, lines: Math.round(tr.height / parseFloat(getComputedStyle(h).lineHeight)) };
+  });
   const doneWords = await page.evaluate(() => window.words(document.querySelector('[data-self-check]').innerText));
   const doneText = await page.locator('[data-self-check]').innerText();
   await page.locator('[data-self-check] button', { hasText: 'More' }).click().catch(() => {});
@@ -229,7 +256,7 @@ const run = async (label, assignmentFile, drive, opts = {}) => {
   const zip = await JSZip.loadAsync(bytes);
   const payload = JSON.parse(await zip.file(Object.keys(zip.files).find(n => !n.includes('/') && n.endsWith('.json'))).async('string'));
   await ctx.close();
-  return { ...out, welcome, home, printLink, dialogs, offsite: offsite.filter(u => !/\/version\.json(\?|$)/.test(u)), actions, stepWords, stepText, preTicked, heading, doneWords, doneText, doneMore, fileName, refusalButton, checked, payload };
+  return { ...out, welcome, home, printLink, dialogs, offsite: offsite.filter(u => !/\/version\.json(\?|$)/.test(u)), actions, stepWords, stepText, preTicked, heading, headingFit, doneWords, doneText, doneMore, fileName, refusalButton, refusalText, refusalFocus, checked, payload };
 };
 
 /** Handwritten step 2: add the PDF, wait for every page, label each in the labeller. */
@@ -277,7 +304,16 @@ try {
     ![...Object.values(A.stepText), A.doneText].some(t => /\u2014|\bPhoto\b/.test(t)), JSON.stringify(A.stepText).slice(0, 300));
   check('A: the welcome says the two sentences of E107', JSON.stringify(A.welcome) === JSON.stringify([
     'Your work stays on this device until you hand in the file.', 'It saves itself in this browser. To keep a copy, tap Save backup.']), JSON.stringify(A.welcome));
-  check('A: home: "Open assignment file", and the demo as the link "Try a demo"', A.home.open === 1 && A.home.demo === 'Try a demo', JSON.stringify(A.home));
+  check('A: home: "Open assignment file" (home and side panel), and the demo as the link "Try a demo"', A.home.open === 2 && A.home.demo === 'Try a demo', JSON.stringify({ ...A.home, text: undefined }));
+  check('A: side panel: "Open assignment file", the demo as the text link "Try a demo", "Open backup" (09:20)',
+    ['Open assignment file', 'Try a demo', 'Open backup'].every(w => A.home.buttons.includes(w)) && A.home.sideDemo === 'Try a demo' && A.home.sideDemoIsLink,
+    JSON.stringify(A.home.buttons));
+  check('A: home: the three steps of 09:20', JSON.stringify(A.home.howTo) === JSON.stringify(['1 Open the assignment file.', '2 Answer the questions.',
+    '3 Download, and hand in the .bsz file where your instructor asked.']), JSON.stringify(A.home.howTo));
+  check('A: home and side panel: none of the old words ("Upload assignment", "Try Demo Assignment", "Load Work", "Save Backup", "Download submission")',
+    !/Upload assignment|Try Demo Assignment|Load Work|Save Backup|Download submission/.test(A.home.text), (A.home.text.match(/.*(Upload assignment|Try Demo Assignment|Load Work|Save Backup|Download submission).*/) ?? [''])[0]);
+  check('A: the done panel heading, with the long file name, wraps inside the panel at 390 pixels',
+    A.headingFit.viewport === 390 && A.headingFit.inside && A.headingFit.noOverflow && A.headingFit.lines >= 2, JSON.stringify(A.headingFit));
   check('A: the running count says 2 pages of 2', A.countLine.startsWith('2 pages added. This homework allows 2.'), A.countLine);
   check('A: step 1 links "Print the answer page", the PDF on the app\'s own site',
     A.printLink && A.printLink.text === 'Print the answer page' && A.printLink.sameSite && A.printLink.pdf, JSON.stringify(A.printLink));
@@ -320,8 +356,12 @@ try {
   report.C = C;
   common('C', C);
   check('C: no labelling step', C.labeller === 0);
-  // E107 asks for "Take me to the checkbox"; the refusal is pi-1 approved text, held byte-identical.
-  check('C: Download before the checkbox is refused in the page, with its way to the box', C.refusalButton === 'Take me to the box', C.refusalButton);
+  // 0744 (André Knoesen, 07:42): on a GradeLoop file the refusal says where the checkbox is.
+  check('C: Download before the checkbox is refused in the page, with "Take me to the checkbox"', C.refusalButton === 'Take me to the checkbox', C.refusalButton);
+  check('C: the refusal says the 0744 words', C.refusalText === 'Nothing was downloaded yet. Next to the Download button there is a checkbox. Tick it only if '
+    + 'none of your answers shows your name, student ID or email. Tick it, then press Download again.', C.refusalText);
+  check('C: "Take me to the checkbox" closes the refusal and focuses the checkbox, in view',
+    C.refusalFocus && C.refusalFocus.checkbox && C.refusalFocus.inView && C.refusalFocus.refusalGone, JSON.stringify(C.refusalFocus));
   check('C: the done panel says "It has your 2 pages."', C.doneText.includes('It has your 2 pages.'), C.doneText);
   check('C: both pages under the one unit, and the file passes selfCheck',
     C.checked.ok && Object.values(C.payload.crops).every(c => c.unit_id === 'q00') && Object.keys(C.payload.crops).length === 2, JSON.stringify(C.payload.crops && Object.keys(C.payload.crops)));

@@ -1,0 +1,118 @@
+# =====================================================
+# The test address, published by GitHub from this branch, never by hand
+# =====================================================
+# Coordinator order 1 January 2027, 09:45 (root cause, rows 1 and 2; André Knoesen, by voice,
+# 09:44: "Let's do the root cause fix."), and order 1505 (ruled under R6): publish from the
+# branch over HTTPS, with no SSH address and no bot address anywhere in the repository.
+# Until then the test address was published by hand with `npx gh-pages`, whose hidden cache on
+# the laptop carried the workarounds of one publish into the next. This workflow publishes from
+# a clean checkout of the exact commit its own checks passed, every time, and nothing runs on the
+# laptop.
+#
+# WHAT IT CAN REACH, AND ONLY THAT
+#   * Trigger: a push to `app/gbgen2-handwritten`, and nothing else. No pull request (so no fork
+#     can start it), no schedule, no manual start, no other workflow. Because it is a push
+#     trigger, GitHub runs this file from the pushed commit itself: nothing is needed on `main`.
+#   * Job `checks` runs the same steps as `.github/workflows/tests.yml` (that file is kept
+#     byte-identical with the Assignment Maker's copy, so it is not changed to be callable).
+#     Job `publish` runs only after `checks` passes, only for that push, on that branch.
+#   * Target: `bridgesuite/GradeBridge-Student-Submission-Test`, branch `gh-pages`, over HTTPS,
+#     and nothing else. GitHub's own workflow token cannot write to another repository, so the
+#     push uses the secret TEST_SITE_TOKEN: a fine-grained personal access token limited to
+#     that one repository, Contents read and write, made and stored by André Knoesen. It cannot
+#     write anywhere else even if this file were changed.
+#   * The student address is not touched: publishing to students stays a deliberate step by
+#     André Knoesen. `tests/publish-workflow-tests.mjs` (in `npm test`) fails if this file names
+#     any other repository, branch, trigger or secret.
+#
+# This workflow's own token is read-only; the only write is TEST_SITE_TOKEN's push to the test site.
+name: publish test site
+
+on:
+  push:
+    branches: [app/gbgen2-handwritten]
+
+permissions:
+  contents: read
+
+# One publish at a time; a newer push replaces an older one still waiting.
+concurrency:
+  group: publish-test-site
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      # The same steps as tests.yml, in the same order.
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm test
+      - run: npm run build
+
+  publish:
+    needs: checks
+    if: >-
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/app/gbgen2-handwritten'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      # The exact commit the checks passed, clean, with no credential left in the checkout.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build for the test address
+        env:
+          APP_BASE: /GradeBridge-Student-Submission-Test/
+        run: npx vite build
+
+      - name: The build names the commit the checks passed
+        env:
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          want="{\"app_version\":\"${HEAD_SHA:0:7}\"}"
+          cat dist/version.json
+          test "$(cat dist/version.json)" = "$want" || { echo "dist/version.json does not name ${HEAD_SHA:0:7}"; exit 1; }
+
+      - name: Publish dist to the test site (gh-pages, over HTTPS)
+        env:
+          TOKEN: ${{ secrets.TEST_SITE_TOKEN }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test -n "$TOKEN" || { echo "The secret TEST_SITE_TOKEN is not set"; exit 1; }
+          basic="$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          echo "::add-mask::$basic"
+          hdr="http.extraheader=AUTHORIZATION: basic $basic"
+          site="$RUNNER_TEMP/site"
+          git -c "$hdr" clone --depth 1 --branch gh-pages https://github.com/bridgesuite/GradeBridge-Student-Submission-Test.git "$site"
+          find "$site" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -a dist/. "$site/"
+          cd "$site"
+          git add -A
+          if git diff --cached --quiet; then echo "Nothing changed"; else
+            git -c user.name="publish test site (GitHub Actions)" -c user.email=publish-test-site commit -q -m "Test build ${HEAD_SHA:0:7}"
+            git -c "$hdr" push origin HEAD:gh-pages
+          fi
