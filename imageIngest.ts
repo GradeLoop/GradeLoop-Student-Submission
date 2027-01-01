@@ -478,7 +478,7 @@ export const ingestPage = async (file: File): Promise<IngestResult> => {
     if (longEdge < PAGE_MIN_SOURCE_EDGE) {
       return reject(
         `Too low resolution (${uprightW}×${uprightH}). Pages need at least ${PAGE_MIN_SOURCE_EDGE} px ` +
-        `on the long side — move closer, or check your camera is not set to a small size.`
+        `on the long side: move closer, or check your camera is not set to a small size.`
       );
     }
 

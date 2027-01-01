@@ -105,16 +105,19 @@ export const typedAnswers = (a: GradeLoopAssignment, data: SubmissionData) =>
 
 const n = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`;
 
-/** DRAFTS (E107). Bare bones: a heading per step, one short line at most. */
+/**
+ * The step screens' words: the coordinator's E107 words of 31 December 2026, 18:46, which replace
+ * every draft (bare bones, André Knoesen 13:50; one name for one thing). `tests/screen-words-tests.mjs`
+ * lists each of them and fails if a draft comes back.
+ */
 export const STEPS_WORDING = {
   appName: 'GradeLoop Student Submission',
   steps: ['Your assignment', 'Answer', 'Check', 'Download'] as const,
   back: 'Back',
   next: 'Next',
-  start: 'Start',
   saveBackup: 'Save backup',
   instructions: 'Instructions',
-  /** Step 1: one line per unit. */
+  /** Step 1: one line per question. */
   unitLine: (u: UnitToHandIn): string => {
     switch (u.kind) {
       case 'handwritten': return `handwritten, up to ${n(u.max ?? 1, 'page', 'pages')}`;
@@ -125,16 +128,27 @@ export const STEPS_WORDING = {
   },
   /** Step 1, handwritten: the total before any page is added. */
   pagesAllowed: (total: number): string => `Hand in up to ${n(total, 'page', 'pages')}.`,
+  /** Step 1, handwritten: the blank answer page, shipped with the app (clarity review, 13). */
+  printAnswerPage: 'Print the answer page',
   /** Step 2, handwritten: the running count. More than the total is said, never blocked. */
   pageCount: (added: number, total: number): string =>
-    `${n(added, 'page', 'pages')} added; this homework allows ${total}.`,
+    `${n(added, 'page', 'pages')} added. This homework allows ${total}.`,
   overCount: 'That is more than allowed. Remove the extra pages.',
-  addPages: 'Add pages',
-  whichQuestion: 'Which question is on this page?',
+  /** Step 2, the labeller's heading: "Page 1 of 2: which question is on this page?" */
+  whichQuestionOn: (k: number, of: number): string => `Page ${k} of ${of}: which question is on this page?`,
+  youWrote: 'You wrote this at the top of the page:',
   full: 'full',
   everyPageLabelled: 'Every page has a question.',
+  /** Step 2, a page. */
+  pageRead: 'Page read.',
+  replace: 'Replace',
+  /** E236, a page not read. "Retake" is the button of step 3 too. */
+  notReadable: 'Not readable. Retake, remove or keep it.',
+  keep: 'Keep it',
+  more: 'More',
+  keepMore: 'Keep it only if a new photo does not help. A person grades it; it is not sent to any AI.',
   /** Step 3. */
-  check: 'Check everything, then confirm.',
+  check: 'Check your answers and pages.',
   noAnswer: 'No answer',
   noPage: 'No page',
   images: (k: number): string => n(k, 'image', 'images'),
@@ -149,4 +163,9 @@ export const STEPS_WORDING = {
   cancel: 'Cancel',
   /** Step 4. */
   download: 'Download',
+  /**
+   * Step 4, the refusal's button, "Take me to the checkbox" (E107): NOT in the build. The refusal
+   * is `PersonalInfoRequired.tsx`, held byte-identical to `c72450e` as pi-1 approved text
+   * (`generic-sheet-tests.mjs`, section 6); it keeps "Take me to the box" until that is ruled.
+   */
 } as const;

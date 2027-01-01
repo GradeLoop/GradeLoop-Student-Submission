@@ -382,7 +382,7 @@ const SubmissionWidget: React.FC<SubmissionWidgetProps> = ({ type, id, maxImages
         {/* Image part */}
         <div className="space-y-3">
           <label className="block text-sm font-medium text-gray-700">
-            Supporting Image(s) — Max {maxImages}:
+            Supporting Image(s), Max {maxImages}:
           </label>
           <div
             className={`border-2 border-dashed rounded-lg p-6 text-center transition-colors ${
@@ -445,7 +445,7 @@ const SubmissionWidget: React.FC<SubmissionWidgetProps> = ({ type, id, maxImages
           <div className="flex items-center justify-between text-xs text-gray-500">
             {!gradeLoop && <div className="flex items-center gap-1.5 text-slate-500">
               <Lightbulb className="w-3 h-3" />
-              <span>Upload clear images — the PDF is laid out for grading.</span>
+              <span>Upload clear images: the PDF is laid out for grading.</span>
             </div>}
             <span>{images.length} / {plural(maxImages, 'image')} uploaded</span>
           </div>
@@ -496,7 +496,7 @@ const SubmissionWidget: React.FC<SubmissionWidgetProps> = ({ type, id, maxImages
         <div className="flex items-center gap-1.5 text-xs text-purple-400 mt-1">
           <Lightbulb className="w-3 h-3" />
           <span>
-            {`Writing more than ${range.max} words is fine — focus on quality over length.`}
+            {`Writing more than ${range.max} words is fine: focus on quality over length.`}
           </span>
         </div>
       </div>

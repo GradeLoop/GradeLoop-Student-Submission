@@ -226,7 +226,7 @@ export const loadAssignmentBundle = async (file: File): Promise<LoadedBundle> =>
     if (looksLikeLayoutCsv(bytes)) {
       throw new BundleError(
         'That is the layout file, and you do not load it on its own.\n\n' +
-        'It travels inside the assignment file. Load the other file from the same download — ' +
+        'It travels inside the assignment file. Load the other file from the same download: ' +
         'the one you print the PDF from, or the one named for your assignment.'
       );
     }
@@ -238,7 +238,7 @@ export const loadAssignmentBundle = async (file: File): Promise<LoadedBundle> =>
     zip = await JSZip.loadAsync(buffer);
   } catch {
     throw new BundleError(
-      'That zip could not be opened. Download the assignment file from your course again — ' +
+      'That zip could not be opened. Download the assignment file from your course again: ' +
       'a partly downloaded file looks exactly like this.'
     );
   }

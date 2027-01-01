@@ -1,0 +1,167 @@
+// =====================================================
+// The screen words of E107 are in the build, and no draft is left among them
+// =====================================================
+// Coordinator, 31 December 2026, 18:46 (E107), section 3: "Every string above in the build; no
+// draft left among them (a test lists them)". Each row of the order's section 2 is listed here
+// with the file that carries it; the words are read from the module where they are built, or from
+// the source where they are written in a component. The drafts they replaced are listed too, and
+// must not be back. The step-by-step browser run (`tests/steps-browser.mjs`) sees the same words on
+// screen.
+//
+// Also the clarity review's finding 17: no em-dash in any string a student is shown, on either
+// path. The two exceptions are lines that go into the submission file as quality flags, so
+// changing them would change what a grader receives; they are named below and stay until ruled.
+//
+//   node tests/screen-words-tests.mjs
+// =====================================================
+
+import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { loadModule } from './captureSet.mjs';
+
+const REPO = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const src = (f) => readFileSync(join(REPO, f), 'utf8');
+
+let passed = 0, failed = 0;
+const check = (name, ok, detail = '') => {
+  if (ok) { passed++; console.log(`  PASS  ${name}`); }
+  else { failed++; console.log(`  FAIL  ${name}${detail ? `\n          ${detail}` : ''}`); }
+};
+
+console.log('\nE107 screen words (coordinator 31 Dec 2026, 18:46)\n');
+
+const { STEPS_WORDING: W } = await loadModule('services/gradeloopSteps.ts', 'screen_words_steps.mjs');
+const FILES = {
+  welcome: src('components/PrivacyNotice.tsx'),
+  app: src('App.tsx'),
+  steps: src('components/GradeLoopSteps.tsx'),
+  uploader: src('components/PageUploader.tsx'),
+  labeller: src('components/PageLabeller.tsx'),
+  done: src('components/SelfCheckPanel.tsx'),
+  stops: src('services/gradeloopHandwritten.ts'),
+  refusal: src('components/PersonalInfoRequired.tsx'),
+};
+const has = (file, text) => FILES[file].includes(text);
+
+// ---------- section 2, row by row ----------
+const unit = (kind, max) => W.unitLine({ key: 'p0_s0', id: 'q00', name: '1', title: '', kind, max });
+const ROWS = [
+  ['Welcome', 'GradeLoop Student Submission', has('welcome', "heading: 'GradeLoop Student Submission'")],
+  ['Welcome', 'Your work stays on this device until you hand in the file.', has('welcome', "'Your work stays on this device until you hand in the file.'")],
+  ['Welcome', 'It saves itself in this browser. To keep a copy, tap Save backup.', has('welcome', "'It saves itself in this browser. To keep a copy, tap Save backup.'")],
+  ['Welcome', 'Start', has('welcome', "button: 'Start'")],
+  ['Home', 'Open assignment file', has('app', "open: 'Open assignment file'") && has('app', '{HOME_WORDING.open}')],
+  ['Home', 'Try a demo (a text link)', has('app', "demo: 'Try a demo'") && has('app', '{HOME_WORDING.demo}')],
+  ['Step bar', 'Your assignment / Answer / Check / Download', JSON.stringify(W.steps) === JSON.stringify(['Your assignment', 'Answer', 'Check', 'Download'])],
+  ['Step bar', 'Back, Next, Save backup, Instructions', W.back === 'Back' && W.next === 'Next' && W.saveBackup === 'Save backup' && W.instructions === 'Instructions'],
+  ['Step 1', 'Hand in up to 2 pages.', W.pagesAllowed(2) === 'Hand in up to 2 pages.'],
+  ['Step 1', 'handwritten, up to 1 page', unit('handwritten', 1) === 'handwritten, up to 1 page'],
+  ['Step 1', 'typed', unit('typed', null) === 'typed'],
+  ['Step 1', 'up to 1 image', unit('image', 1) === 'up to 1 image'],
+  ['Step 1', 'typed, and up to 2 images', unit('typed and image', 2) === 'typed, and up to 2 images'],
+  ['Step 1', 'Print the answer page (the PDF in the app)', W.printAnswerPage === 'Print the answer page'
+    && has('steps', 'href="answer-page/GradeLoop_answer_page_GBGEN2.pdf"')],
+  ['Step 2, count', '2 pages added. This homework allows 2.', W.pageCount(2, 2) === '2 pages added. This homework allows 2.'],
+  ['Step 2, count', 'That is more than allowed. Remove the extra pages.', W.overCount === 'That is more than allowed. Remove the extra pages.'],
+  ['Step 2, labelling', 'Page 1 of 2: which question is on this page?', W.whichQuestionOn(1, 2) === 'Page 1 of 2: which question is on this page?'
+    && has('steps', 'heading: W.whichQuestionOn')],
+  ['Step 2, labelling', 'You wrote this at the top of the page:', W.youWrote === 'You wrote this at the top of the page:' && has('steps', 'fieldsCaption: W.youWrote')],
+  ['Step 2, labelling', 'full', W.full === 'full'],
+  ['Step 2, labelling', 'Every page has a question.', W.everyPageLabelled === 'Every page has a question.'],
+  ['Step 2, a page', 'Page 3', W.pageN(3) === 'Page 3' && has('uploader', 'COMPACT_WORDING.page(idx + 1)') && has('labeller', 'words.page(pageNo)')],
+  ['Step 2, a page', 'Page read.', W.pageRead === 'Page read.' && has('uploader', 'pageRead: STEPS_WORDING.pageRead')],
+  ['Step 2, a page', 'Replace', W.replace === 'Replace' && has('uploader', 'replace: STEPS_WORDING.replace')],
+  ['Step 2, a page', 'Remove', W.remove === 'Remove' && has('uploader', 'remove: STEPS_WORDING.remove')],
+  ['Remove, asked in the page', 'Remove page 3? / Remove / Cancel', W.removeAsk(3) === 'Remove page 3?' && W.cancel === 'Cancel'
+    && has('app', 'heading={STEPS_WORDING.removeAsk(removeAsk.n)}')],
+  ['E236, a page not read', 'Not readable. Retake, remove or keep it.', W.notReadable === 'Not readable. Retake, remove or keep it.'
+    && has('uploader', 'notReadable: STEPS_WORDING.notReadable')],
+  ['E236, a page not read', 'Retake / Remove / Keep it', W.retake === 'Retake' && W.keep === 'Keep it' && has('uploader', 'keep: STEPS_WORDING.keep')],
+  ['E236, a page not read', 'More: Keep it only if a new photo does not help. A person grades it; it is not sent to any AI.',
+    W.more === 'More' && W.keepMore === 'Keep it only if a new photo does not help. A person grades it; it is not sent to any AI.'
+    && has('uploader', 'keepMore: STEPS_WORDING.keepMore')],
+  ['E236, download stopped', 'Page 3 could not be read. Retake it, remove it or keep it.', has('stops', '`Page ${n} could not be read. Retake it, remove it or keep it.`')],
+  ['Step 3', 'Check your answers and pages.', W.check === 'Check your answers and pages.'],
+  ['Step 3', 'No answer / No page / 2 images', W.noAnswer === 'No answer' && W.noPage === 'No page' && W.images(2) === '2 images'],
+  ['Step 3', 'All looks right / Flag / Flagged / Retake', W.allLooksRight === 'All looks right' && W.flag === 'Flag' && W.flagged === 'Flagged' && W.retake === 'Retake'],
+  // Held: the refusal is pi-1 approved text, byte-identical to c72450e (generic-sheet-tests.mjs).
+  ['Step 4 (held for a ruling)', 'Take me to the box, until "Take me to the checkbox" is ruled against pi-1', has('refusal', 'Take me to the box')],
+  ['Done panel', 'Your submission file is saved: <file name>.', has('done', 'saved: (fileName: string): string => `Your submission file is saved: ${fileName}.`')
+    && has('app', 'heading: DOWNLOAD_DONE_WORDING.saved(archive.fileName)')],
+  ['Done panel', 'It has your 2 pages. / It has your 1 page.', has('done', "hasPages: (n: number): string => `It has your ${n} ${n === 1 ? 'page' : 'pages'}.`")],
+  ['Done panel', 'Hand it in where your instructor asked. Do not open or rename it.', has('done', "handIn: 'Hand it in where your instructor asked. Do not open or rename it.'")],
+  ['Done panel', 'More: It is in Downloads. On a phone, open Files, then Downloads.', has('done', "where: 'It is in Downloads. On a phone, open Files, then Downloads.'")],
+  ['Backup with no assignment', 'Open the assignment file first, then open this backup.', has('app', "'Open the assignment file first, then open this backup.'")],
+];
+for (const [where, words, ok] of ROWS) check(`${where}: "${words}"`, ok);
+
+// ---------- no draft left among them ----------
+console.log('\n  the drafts they replaced\n');
+const DRAFTS = [
+  ['welcome', 'If you stop part way, save a backup.'],
+  ['welcome', 'Do not clear your browser while you work.'],
+  ['app', 'Try Demo Assignment'],
+  ['uploader', 'Kept as it is.'],
+  ['done', 'It is in your Downloads.'],
+  ['done', 'look in Files, then Downloads'],
+  ['done', 'If your browser asks to download it, say yes.'],
+  ['done', "doNotOpen: 'Do not open or rename it.'"],
+];
+for (const [file, draft] of DRAFTS) check(`draft gone: "${draft}"`, !has(file, draft));
+check('draft gone: "Start" on step 1 (the step bar says "Next")', W.start === undefined && !has('steps', 'W.start'));
+check('draft gone: "2 pages added; this homework allows 2."', !W.pageCount(2, 2).includes(';'));
+check('draft gone: "Check everything, then confirm."', W.check !== 'Check everything, then confirm.');
+check('draft gone: "Which question is on this page?" on its own', W.whichQuestion === undefined && !has('steps', 'W.whichQuestion}'));
+// The old unread line stays only for a photo of another sheet, where "Keep it" is not offered.
+check('draft "Not readable. Retake or remove." only for a page of another sheet',
+  (FILES.uploader.match(/Not readable\. Retake or remove\./g) ?? []).length === 1
+    && has('uploader', "notTheAnswerPage: 'Not readable. Retake or remove.'"));
+
+// ---------- finding 17: no em-dash in a student's words ----------
+console.log('\n  no em-dash in a string a student is shown (review finding 17)\n');
+// These go into the submission file as a page's quality flags, so they are what a grader reads
+// too: changing them is an output change, held for a ruling.
+const IN_THE_FILE = [
+  'Low contrast \u2014 the writing may be hard to read.',
+  'This page looks blurry \u2014 worth retaking now',
+];
+const require = createRequire(import.meta.url);
+const ts = require('typescript');
+const DASH = /\u2014|&mdash;|\\u2014/;
+const tracked = execFileSync('git', ['ls-files'], { cwd: REPO, encoding: 'utf8' }).split('\n')
+  .filter(f => /\.(ts|tsx|html)$/.test(f) && !f.startsWith('tests/') && !f.startsWith('vendor/') && !f.endsWith('.d.ts'));
+const real = [];
+for (const f of tracked) {
+  const text = src(f);
+  if (f.endsWith('.html')) {
+    // Everything but comments; scripts included, since their strings are shown.
+    const shown = text.replace(/<!--[\s\S]*?-->/g, '').split('\n')
+      .filter(l => DASH.test(l) && !/^\s*(\/\/|\*|\/\*)/.test(l));
+    for (const l of shown) real.push(`${f}: ${l.trim().slice(0, 100)}`);
+    continue;
+  }
+  // Only strings and JSX text: the TypeScript parser tells them from comments.
+  const sf = ts.createSourceFile(f, text, ts.ScriptTarget.Latest, true, f.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const visit = (node) => {
+    const k = node.kind;
+    if (k === ts.SyntaxKind.StringLiteral || k === ts.SyntaxKind.NoSubstitutionTemplateLiteral
+      || k === ts.SyntaxKind.TemplateHead || k === ts.SyntaxKind.TemplateMiddle || k === ts.SyntaxKind.TemplateTail
+      || k === ts.SyntaxKind.JsxText) {
+      const raw = node.getText(sf);
+      if (DASH.test(raw) && !IN_THE_FILE.some(x => raw.includes(x))) {
+        const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
+        real.push(`${f}:${line}: ${raw.trim().slice(0, 100)}`);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+}
+check('no em-dash in a student-facing string, either path', real.length === 0, real.join('\n          '));
+check('the two quality-flag lines are still the only ones held', IN_THE_FILE.every(s => src('imageIngest.ts').includes(s)));
+
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

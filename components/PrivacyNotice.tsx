@@ -1,13 +1,12 @@
 import React from 'react';
 import { ShieldCheck } from 'lucide-react';
 
-/** DRAFTS (E107): the welcome notice's words, for the coordinator to replace (T5). */
+/** The welcome notice's words: the coordinator's E107 words of 31 December 2026, 18:46 (T5). */
 export const WELCOME_WORDING = {
   heading: 'GradeLoop Student Submission',
   sentences: [
     'Your work stays on this device until you hand in the file.',
-    'If you stop part way, save a backup.',
-    'Do not clear your browser while you work.',
+    'It saves itself in this browser. To keep a copy, tap Save backup.',
   ],
   more: 'More',
   button: 'Start',
@@ -40,18 +39,18 @@ export const PrivacyNotice: React.FC<PrivacyNoticeProps> = ({ onAccept }) => {
                 <h3 className="font-bold text-gray-900 mb-1">Your data stays with you</h3>
                 <p>
                   This application runs entirely in your browser. No student data, answers, images, or files are ever sent to a server.
-                  Your work never leaves your device until you download your submission package and hand it in as your
+                  Your work never leaves your device until you download your submission file and hand it in as your
                   instructor has told you to.
                 </p>
                 <p className="mt-2">
                   Your work is automatically saved to your browser's "Local Storage". Please do not clear your
-                  browser cache while working on an assignment. Use "Save Backup" often to export your work.
+                  browser cache while working on an assignment. Use "Save backup" often to export your work.
                 </p>
               </div>
               <ul className="space-y-1 list-disc list-inside">
                 <li>Use the same browser and device for consistent access to your data</li>
                 <li>Avoid using private/incognito mode as it may clear your data when closed</li>
-                <li>Download your submission package and submit it as your instructor has told you to, before the deadline</li>
+                <li>Download your submission file and submit it as your instructor has told you to, before the deadline</li>
               </ul>
               <div>
                 <h3 className="font-bold text-gray-900 mb-1">Disclaimer</h3>

@@ -140,7 +140,9 @@ const run = async (label, assignmentFile, drive, opts = {}) => {
   const tap = async (locator) => { await locator.click(); actions++; };
   const pick = async (locator, files) => { await locator.setInputFiles(files); actions += 2; }; // folder, then file(s)
   const stepWords = {};
+  const stepText = {};
   const countStep = async (n) => {
+    stepText[n] = await page.locator(`[data-step-panel="${n}"]`).innerText().catch(() => '');
     // A drop-down shows one choice, so it counts as its chosen text only.
     stepWords[n] = await page.evaluate((k) => {
       const el = document.querySelector(`[data-step-panel="${k}"]`);
@@ -160,10 +162,19 @@ const run = async (label, assignmentFile, drive, opts = {}) => {
   await page.addInitScript(() => { window.words = (t) => t.split(/\s+/).filter(w => /[A-Za-z0-9]/.test(w)).length; });
 
   await page.goto(BASE);
+  const welcome = (await page.locator('[data-welcome-sentences]').innerText()).trim().split(/\n+/);
   await tap(page.locator('[data-welcome-notice] button', { hasText: 'Start' }));
+  const home = { demo: (await page.locator('[data-home-demo]').innerText()).trim(),
+    open: (await page.locator('button', { hasText: 'Open assignment file' }).count()) };
   await pick(page.locator('input[data-home-open]'), assignmentFile);
   await page.waitForSelector('[data-gradeloop-steps]');
   await countStep(1);
+  // Step 1, handwritten: the blank answer page, from the app's own site (clarity review, 13).
+  const printLink = await page.locator('[data-step-panel="1"] [data-print-answer-page]').evaluate(async (a) => {
+    const r = await fetch(a.href);
+    const head = new Uint8Array(await r.arrayBuffer()).slice(0, 5);
+    return { text: a.textContent.trim(), sameSite: a.href.startsWith(location.origin), pdf: String.fromCharCode(...head) === '%PDF-' };
+  }).catch(() => null);
   await tap(page.locator('[data-step-panel="1"] [data-step-next]'));
   const out = await drive({ page, tap, pick, countStep });
   if (opts.reload) {
@@ -189,6 +200,14 @@ const run = async (label, assignmentFile, drive, opts = {}) => {
   await countStep(4);
   const box = page.locator('[data-step-panel="4"] input[type="checkbox"]');
   const preTicked = await box.isChecked();
+  let refusalButton = null;
+  if (opts.refusal) {
+    // Download before the checkbox: refused in the page, with its one way on.
+    await tap(page.locator('[data-step-download]'));
+    const go = page.locator('[aria-labelledby="personal-info-required-heading"] button').first();
+    refusalButton = (await go.innerText()).trim();
+    await tap(go);
+  }
   await tap(box);
   const [download] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), tap(page.locator('[data-step-download]'))])
     .catch(async (err) => {
@@ -200,13 +219,17 @@ const run = async (label, assignmentFile, drive, opts = {}) => {
   await page.waitForSelector('[data-self-check]', { timeout: 60000 });
   const heading = (await page.locator('#self-check-heading').innerText()).trim();
   const doneWords = await page.evaluate(() => window.words(document.querySelector('[data-self-check]').innerText));
+  const doneText = await page.locator('[data-self-check]').innerText();
+  await page.locator('[data-self-check] button', { hasText: 'More' }).click().catch(() => {});
+  const doneMore = await page.locator('[data-self-check]').innerText();
+  const fileName = download.suggestedFilename();
   await tap(page.locator('[data-self-check] button', { hasText: 'Close' }));
   const bytes = readFileSync(bsz);
   const checked = await sc.checkBuiltSuitcase(bytes, out.generic);
   const zip = await JSZip.loadAsync(bytes);
   const payload = JSON.parse(await zip.file(Object.keys(zip.files).find(n => !n.includes('/') && n.endsWith('.json'))).async('string'));
   await ctx.close();
-  return { ...out, dialogs, offsite: offsite.filter(u => !/\/version\.json(\?|$)/.test(u)), actions, stepWords, preTicked, heading, doneWords, checked, payload };
+  return { ...out, welcome, home, printLink, dialogs, offsite: offsite.filter(u => !/\/version\.json(\?|$)/.test(u)), actions, stepWords, stepText, preTicked, heading, doneWords, doneText, doneMore, fileName, refusalButton, checked, payload };
 };
 
 /** Handwritten step 2: add the PDF, wait for every page, label each in the labeller. */
@@ -226,8 +249,8 @@ const handwritten = (pdf, expectPages, labelFor) => async ({ page, tap, pick, co
       await img.waitFor();
       await page.waitForFunction(() => { const im = [...document.querySelectorAll('[data-page-labeller] img')].pop(); return im && im.complete; });
       await page.waitForTimeout(350);
-      const pos = (await lab.locator('[data-labeller-position]').innerText()).trim();
-      const n = Number(pos.replace(/\D+/g, ''));
+      // The heading is "Page 1 of 2: which question is on this page?"; the page is on the element.
+      const n = Number(await lab.locator('[data-labeller-position]').getAttribute('data-labeller-position'));
       await tap(lab.locator(`button[data-part="${labelFor(n)}"]`));
       labelled++;
     }
@@ -250,10 +273,20 @@ try {
   report.A = A;
   common('A', A);
   check('A: step 1 says what to hand in before any page', A.stepWords[1] > 0);
-  check('A: the running count says 2 pages of 2', A.countLine.startsWith('2 pages added; this homework allows 2'), A.countLine);
+  check('A: no em-dash and no "Photo" in any step or the done panel (review 17; "Page 3" everywhere)',
+    ![...Object.values(A.stepText), A.doneText].some(t => /\u2014|\bPhoto\b/.test(t)), JSON.stringify(A.stepText).slice(0, 300));
+  check('A: the welcome says the two sentences of E107', JSON.stringify(A.welcome) === JSON.stringify([
+    'Your work stays on this device until you hand in the file.', 'It saves itself in this browser. To keep a copy, tap Save backup.']), JSON.stringify(A.welcome));
+  check('A: home: "Open assignment file", and the demo as the link "Try a demo"', A.home.open === 1 && A.home.demo === 'Try a demo', JSON.stringify(A.home));
+  check('A: the running count says 2 pages of 2', A.countLine.startsWith('2 pages added. This homework allows 2.'), A.countLine);
+  check('A: step 1 links "Print the answer page", the PDF on the app\'s own site',
+    A.printLink && A.printLink.text === 'Print the answer page' && A.printLink.sameSite && A.printLink.pdf, JSON.stringify(A.printLink));
   check('A: the file passes selfCheck', A.checked.ok, JSON.stringify(A.checked));
   check('A: the answers PDF has 2 pages (spec 3.4, T1)', A.checked.pages === 2 && A.payload.fixed_layout.pages === 2, `${A.checked.pages}`);
-  check('A: the complete line names the 2 pages handed in (T2)', A.heading === 'Your submission file is complete: 2 pages.', A.heading);
+  check('A: the done panel names the file and its 2 pages (E107)',
+    A.heading === `Your submission file is saved: ${A.fileName}.` && A.doneText.includes('It has your 2 pages.')
+      && A.doneText.includes('Hand it in where your instructor asked. Do not open or rename it.'), `${A.heading} | ${A.doneText}`);
+  check('A: under "More", where the file is', A.doneMore.includes('It is in Downloads. On a phone, open Files, then Downloads.'), A.doneMore);
   check('A: every crop has its unit; the grouped page is under 1(b) and 1(c)',
     JSON.stringify(Object.values(A.payload.crops).map(c => c.unit_id)) === JSON.stringify(['q00', 'q01', 'q02']), JSON.stringify(Object.keys(A.payload.crops)));
   check('A: one tap signed off every page ("All looks right")', Object.values(A.payload.crops).every(c => c.student_review === 'signed_off'),
@@ -283,10 +316,13 @@ try {
   }
   if (want('C')) {
   section('C. one unit (T7)');
-  const C = await run('C', oneUnit, handwritten(twoOne, 2, null));
+  const C = await run('C', oneUnit, handwritten(twoOne, 2, null), { refusal: true });
   report.C = C;
   common('C', C);
   check('C: no labelling step', C.labeller === 0);
+  // E107 asks for "Take me to the checkbox"; the refusal is pi-1 approved text, held byte-identical.
+  check('C: Download before the checkbox is refused in the page, with its way to the box', C.refusalButton === 'Take me to the box', C.refusalButton);
+  check('C: the done panel says "It has your 2 pages."', C.doneText.includes('It has your 2 pages.'), C.doneText);
   check('C: both pages under the one unit, and the file passes selfCheck',
     C.checked.ok && Object.values(C.payload.crops).every(c => c.unit_id === 'q00') && Object.keys(C.payload.crops).length === 2, JSON.stringify(C.payload.crops && Object.keys(C.payload.crops)));
 
@@ -319,6 +355,8 @@ try {
   report.D = D;
   common('D', D);
   check('D: the file passes selfCheck', D.checked.ok, JSON.stringify(D.checked));
+  check('D: the done panel names the file, and no page count on a typed file',
+    D.heading === `Your submission file is saved: ${D.fileName}.` && !/It has your/.test(D.doneText), `${D.heading} | ${D.doneText}`);
   check('D: the typed answers in the file are the ones entered',
     Object.keys(typedText).length > 0 && Object.entries(typedText).every(([id, t]) => D.payload.submission_data[id]?.answer === t),
     `${Object.keys(typedText).length} typed; ${JSON.stringify(Object.fromEntries(Object.keys(typedText).map(id => [id, D.payload.submission_data[id]?.answer])))}`);

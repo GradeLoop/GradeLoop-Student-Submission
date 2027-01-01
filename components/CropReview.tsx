@@ -166,7 +166,7 @@ const CropReview: React.FC<CropReviewProps> = ({
                         <AlertTriangle className="w-5 h-5 text-amber-500 mx-auto mb-2" />
                         No picture for this part yet.{' '}
                         {page
-                          ? 'Its page did not line up — use one of the buttons below.'
+                          ? 'Its page did not line up: use one of the buttons below.'
                           : `Page ${row.pageK} has not been photographed yet.`}
                       </>
                     )}

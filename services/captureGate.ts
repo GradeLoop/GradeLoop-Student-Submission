@@ -292,7 +292,7 @@ const MESSAGES: Record<GateCheckId, string> = {
   // the frame is the action either way — but the sentence must not state a
   // requirement the gate does not enforce.
   corner_marks:
-    'Get the whole page in the frame. Aim to get all four corner squares in the picture — ' +
+    'Get the whole page in the frame. Aim to get all four corner squares in the picture: ' +
     'shoot the whole sheet from directly above.',
   legibility:
     'Part of the page looks too dark to read. Move the page or the light and take it again.',

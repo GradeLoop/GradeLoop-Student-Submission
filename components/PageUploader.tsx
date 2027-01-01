@@ -11,17 +11,24 @@ import { PDF_WORDING, isPdfFile, partitionByRegistration, renderedPageName } fro
 import { splitPdfFile } from '../services/pdfLoader';
 import { registerAndCropPage } from '../services/pageCrops';
 import { plural } from '../services/plural';
+import { STEPS_WORDING } from '../services/gradeloopSteps';
 
 /**
- * DRAFTS (E107), the GradeLoop step screens only (`compact`), after the independent clarity
- * review of 31 December 2026 (findings 6 and 14; the glossary: "page", "Replace").
+ * The GradeLoop step screens only (`compact`): the coordinator's E107 words of 31 December 2026,
+ * 18:46 (`STEPS_WORDING`). A page the app found to be another sheet keeps the draft line, since
+ * it cannot be kept ("Words not listed here: the draft stands").
  */
 export const COMPACT_WORDING = {
-  pageRead: 'Page read.',
-  notReadable: 'Not readable. Retake or remove.',
-  keep: 'Keep it',
-  kept: 'Kept as it is.',
-  replace: 'Replace',
+  pageRead: STEPS_WORDING.pageRead,
+  notReadable: STEPS_WORDING.notReadable,
+  notTheAnswerPage: 'Not readable. Retake or remove.',
+  keep: STEPS_WORDING.keep,
+  more: STEPS_WORDING.more,
+  keepMore: STEPS_WORDING.keepMore,
+  replace: STEPS_WORDING.replace,
+  remove: STEPS_WORDING.remove,
+  retake: STEPS_WORDING.retake,
+  page: STEPS_WORDING.pageN,
 } as const;
 
 interface PageUploaderProps {
@@ -164,7 +171,7 @@ const PageUploader: React.FC<PageUploaderProps> = ({
 
     const { kept, notUsed: skippedPages } = partitionByRegistration(checked, c => c.usable);
     if (skippedPages.length > 0) {
-      skipped.push({ sourceName, reason: PDF_WORDING.pagesNotUsed(skippedPages, split.pageCount) });
+      skipped.push({ sourceName, reason: PDF_WORDING.pagesNotUsed(skippedPages, split.pageCount, compact ? 'answer page' : undefined) });
     }
     return kept.map(c => c.page);
   };
@@ -293,9 +300,9 @@ const PageUploader: React.FC<PageUploaderProps> = ({
 
         {!compact && <p className="text-sm text-gray-600">
           <span className="font-semibold text-gray-800">
-            Take all your photos first, then upload them together
+            Take all your photos first, then upload them together:
           </span>{' '}
-          — photograph every page with your phone&rsquo;s normal camera app, then choose
+          photograph every page with your phone&rsquo;s normal camera app, then choose
           &ldquo;Choose files&rdquo; and select them all at once. The in-app camera is
           there for a quick single page.
         </p>}
@@ -377,7 +384,7 @@ const PageUploader: React.FC<PageUploaderProps> = ({
               </button>
             </div>
             {!compact && <p className="text-xs text-gray-500">
-              JPG, PNG or HEIC — drag and drop works too. Large photos are fine; each page is
+              JPG, PNG or HEIC: drag and drop works too. Large photos are fine; each page is
               resized for you.
             </p>}
             {!compact && <p className="text-xs text-gray-500">{PDF_WORDING.accepted}</p>}
@@ -389,7 +396,7 @@ const PageUploader: React.FC<PageUploaderProps> = ({
           <div className="flex items-center gap-3 text-sm text-blue-800 bg-blue-50 border border-blue-200 rounded-lg px-4 py-3">
             <RefreshCw className="w-4 h-4 animate-spin flex-shrink-0" />
             <span>
-              Processing page {busy.current} of {busy.total} — <span className="font-medium">{busy.name}</span>
+              Processing page {busy.current} of {busy.total}: <span className="font-medium">{busy.name}</span>
             </span>
           </div>
         )}
@@ -407,7 +414,7 @@ const PageUploader: React.FC<PageUploaderProps> = ({
                   <ul className="space-y-1">
                     {rejections.map((r, idx) => (
                       <li key={idx}>
-                        <span className="font-medium">{r.sourceName}</span> — {r.reason}
+                        <span className="font-medium">{r.sourceName}</span>: {r.reason}
                       </li>
                     ))}
                   </ul>
@@ -436,7 +443,7 @@ const PageUploader: React.FC<PageUploaderProps> = ({
                   <ul className="space-y-1">
                     {notUsed.map((r, idx) => (
                       <li key={idx}>
-                        <span className="font-medium">{r.sourceName}</span> — {r.reason}
+                        <span className="font-medium">{r.sourceName}</span>: {r.reason}
                       </li>
                     ))}
                   </ul>
@@ -485,7 +492,7 @@ const PageUploader: React.FC<PageUploaderProps> = ({
           <p className="text-sm text-amber-900 bg-amber-50 border border-amber-300 rounded-lg px-4 py-3" role="alert">
             You have uploaded {duplicateK.length === 1 ? 'page' : 'pages'}{' '}
             {duplicateK.join(', ')} more than once. Only the last photo of each is used for your
-            answers — remove the ones you do not want.
+            answers: remove the ones you do not want.
           </p>
         )}
 
@@ -502,7 +509,7 @@ const PageUploader: React.FC<PageUploaderProps> = ({
         {overBudget && (
           <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-4 py-3">
             These pages total {formatBytes(totalBytes)}, above the {formatBytes(PAGE_TOTAL_SIZE_TARGET)} we
-            aim for. You can still submit — but check you have not uploaded the same page twice.
+            aim for. You can still submit, but check you have not uploaded the same page twice.
           </p>
         )}
 
@@ -540,8 +547,9 @@ const PageUploader: React.FC<PageUploaderProps> = ({
                       </div>
                     )}
                     <span className="absolute top-1 left-1 bg-slate-900/80 text-white text-xs font-semibold px-2 py-0.5 rounded">
-                      {page.registration?.k && !genericSheet ? `p${page.registration.k}` : idx + 1}
+                      {page.registration?.k && !genericSheet ? `p${page.registration.k}` : compact ? COMPACT_WORDING.page(idx + 1) : idx + 1}
                     </span>
+                    {!compact && (
                     <button
                       type="button"
                       onClick={() => onRemovePage(page.id)}
@@ -551,6 +559,7 @@ const PageUploader: React.FC<PageUploaderProps> = ({
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
+                    )}
                   </div>
 
                   <div className="p-2 space-y-2">
@@ -566,7 +575,7 @@ const PageUploader: React.FC<PageUploaderProps> = ({
                         <ArrowLeft className="w-3.5 h-3.5" />
                       </button>
                       <span className="text-[11px] text-gray-500">
-                        {page.bytes ? formatBytes(page.bytes) : '—'}
+                        {page.bytes ? formatBytes(page.bytes) : ''}
                       </span>
                       <button
                         type="button"
@@ -607,7 +616,7 @@ const PageUploader: React.FC<PageUploaderProps> = ({
                           title={hasCamera ? 'Retake this page with the camera' : 'Replace this page with another file'}
                         >
                           {hasCamera ? <Camera className="w-4 h-4" /> : <Upload className="w-4 h-4" />}
-                          {hasCamera ? 'Retake' : 'Replace'}
+                          {hasCamera ? (compact ? COMPACT_WORDING.retake : 'Retake') : (compact ? COMPACT_WORDING.replace : 'Replace')}
                         </button>
                         {/* Fallback when the camera is denied or unavailable —
                             the retake must never become a dead end. */}
@@ -630,7 +639,8 @@ const PageUploader: React.FC<PageUploaderProps> = ({
                     {/* What registration made of this page. A student whose
                         photo did not line up needs to know here, holding the
                         paper, not at submission time. */}
-                    {url && page.registration && page.registration.status !== 'ok' && (
+                    {url && page.registration && page.registration.status !== 'ok'
+                      && !(compact && page.registration.keptByStudent) && (
                       <div className={`text-[11px] rounded p-1.5 border ${
                         page.registration.status === 'pending'
                           ? 'text-slate-600 bg-slate-50 border-slate-200'
@@ -640,19 +650,37 @@ const PageUploader: React.FC<PageUploaderProps> = ({
                       }`}>
                         {page.registration.status === 'pending'
                           ? 'Reading this page…'
-                          : compact && page.registration.keptByStudent
-                            ? COMPACT_WORDING.kept
-                          : compact && page.registration.status !== 'degraded'
+                          : compact && page.registration.status === 'failed'
                             ? COMPACT_WORDING.notReadable
+                          : compact && page.registration.status === 'layout_mismatch'
+                            ? COMPACT_WORDING.notTheAnswerPage
                           : page.registration.message
                             ?? 'This page could not be read. Retake it flat, with all four corners in frame.'}
                       </div>
                     )}
                     {url && onKeepPage && page.registration?.status === 'failed' && !page.registration.keptByStudent && (
-                      <button type="button" onClick={() => onKeepPage(page.id)}
-                        className="min-h-[44px] w-full rounded border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 text-xs"
-                        data-keep-page={page.id}>
-                        {COMPACT_WORDING.keep}
+                      <>
+                        <button type="button" onClick={() => onKeepPage(page.id)}
+                          className="min-h-[44px] w-full rounded border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 text-xs"
+                          data-keep-page={page.id}>
+                          {COMPACT_WORDING.keep}
+                        </button>
+                        <details className="text-[11px] text-gray-700" data-keep-more>
+                          <summary className="cursor-pointer text-blue-700 underline">{COMPACT_WORDING.more}</summary>
+                          <p className="mt-1">{COMPACT_WORDING.keepMore}</p>
+                        </details>
+                      </>
+                    )}
+                    {/* The GradeLoop screens: a worded Remove on every page, asked in the page (fault C). */}
+                    {compact && (
+                      <button
+                        type="button"
+                        onClick={() => onRemovePage(page.id)}
+                        className="min-h-[44px] w-full rounded border border-red-300 bg-white text-red-800 hover:bg-red-50 text-xs font-medium"
+                        aria-label={`Remove page ${idx + 1}`}
+                        data-remove-page={idx + 1}
+                      >
+                        {COMPACT_WORDING.remove}
                       </button>
                     )}
                     {url && page.registration?.status === 'ok' && (

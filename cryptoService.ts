@@ -80,7 +80,7 @@ export const decryptJson = async (encoded: string): Promise<unknown> => {
       ciphertext
     );
   } catch {
-    throw new Error('Decryption failed — file may be corrupted or tampered with');
+    throw new Error('Decryption failed: file may be corrupted or tampered with');
   }
 
   return JSON.parse(new TextDecoder().decode(decrypted));

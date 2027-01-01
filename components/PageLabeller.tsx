@@ -35,7 +35,14 @@ interface PageLabellerProps {
    * all-done line in their words (drafts, E107), and each choice's title under its name. Absent,
    * the labeller is as it was.
    */
-  words?: { heading: string; done: string };
+  words?: {
+    /** "Page 1 of 2: which question is on this page?" */
+    heading: (page: number, of: number) => string;
+    done: string;
+    fieldsCaption: string;
+    /** "Page 3", never "Photo" (coordinator 18:46). */
+    page: (n: number) => string;
+  };
   titles?: Record<string, string>;
 }
 
@@ -77,6 +84,9 @@ const PageLabeller: React.FC<PageLabellerProps> = ({ parts, problems, crops, cro
   };
 
   const ticked = current ? chosenPartIds(current, parts) : [];
+  // The page's place among the pages added, as the uploader, Check and the stops number it.
+  const pageNo = current ? pages.findIndex(p => p.id === current.fromPage) + 1 : 0;
+  const heading = words ? words.heading(pageNo, pages.length) : W.labelOnePage;
   const fieldsUrl = key ? cropUrls[fieldsUrlKey(key)] : undefined;
 
   return (
@@ -84,28 +94,30 @@ const PageLabeller: React.FC<PageLabellerProps> = ({ parts, problems, crops, cro
       {current && key ? (
         <>
           <div className="flex items-baseline justify-between gap-2">
-            <h2 className="text-base sm:text-lg font-bold text-slate-800">{words ? words.heading : W.labelOnePage}</h2>
-            <span className="text-sm text-gray-600 whitespace-nowrap" data-labeller-position>
-              {words ? `Page ${pages.findIndex(p => p.id === current.fromPage) + 1}` : `${index + 1} / ${ordered.length}`}
-            </span>
+            <h2 className="text-base sm:text-lg font-bold text-slate-800" data-labeller-position={words ? pageNo : undefined}>{heading}</h2>
+            {!words && (
+              <span className="text-sm text-gray-600 whitespace-nowrap" data-labeller-position>
+                {`${index + 1} / ${ordered.length}`}
+              </span>
+            )}
           </div>
 
-          <p className="mt-2 text-xs text-gray-600">{W.fieldsCaption}</p>
+          <p className="mt-2 text-xs text-gray-600">{words ? words.fieldsCaption : W.fieldsCaption}</p>
           <div className="w-full rounded border border-gray-200 bg-white overflow-hidden" style={{ aspectRatio: '141 / 15.5' }}>
-            {fieldsUrl && <img key={fieldsUrl} src={fieldsUrl} alt={W.fieldsCaption} className="w-full h-full object-contain" />}
+            {fieldsUrl && <img key={fieldsUrl} src={fieldsUrl} alt={words ? words.fieldsCaption : W.fieldsCaption} className="w-full h-full object-contain" />}
           </div>
 
           <div className="mt-2 h-[36svh] sm:h-[42svh] rounded-lg border border-gray-200 bg-gray-50 flex items-center justify-center overflow-hidden">
             {url && (
               <img
                 key={url} src={url} onLoad={appeared} onError={appeared}
-                alt={W.photoHeading(index + 1)}
+                alt={words ? words.page(pageNo) : W.photoHeading(index + 1)}
                 className="max-w-full max-h-full object-contain bg-white"
               />
             )}
           </div>
 
-          <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={words ? words.heading : W.labelOnePage}>
+          <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={heading}>
             {parts.map(p => {
               const on = ticked.includes(p.part_id);
               const title = partSubsectionTitle(p, problems);

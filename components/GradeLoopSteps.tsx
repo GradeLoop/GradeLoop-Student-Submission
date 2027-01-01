@@ -71,12 +71,14 @@ const GradeLoopSteps: React.FC<GradeLoopStepsProps> = (props) => {
   const typed = hasTyped(a);
   const { choices, total } = handwrittenAllowance(a);
   const pagesNow = handwritten ? labelledPages(props.crops, props.pages, choices) : [];
-  // Each choice's title under its name, and "full" once it has its maximum (clarity review, 2).
+  // Each choice's title under its label, and "full" once it has its maximum (clarity review, 2;
+  // coordinator 18:46: the buttons carry the question's label and title).
   const titles = Object.fromEntries(choices.map(c => {
     const unit = units.find(u => u.id === c.part_id) ?? units.find(u => unitsOfChoice(a, c.part_id)[0]?.id === u.id);
     const max = unitsOfChoice(a, c.part_id)[0]?.max_pages ?? 1;
     const have = pagesNow.filter(p => p.choice?.part_id === c.part_id).length;
-    return [c.part_id, have >= max ? W.full : (unit?.title ?? '')];
+    const title = unit?.title ?? '';
+    return [c.part_id, have >= max ? (title ? `${title}, ${W.full}` : W.full) : title];
   }));
   // Pages the app could read: a page refused by the photo check stays in the file (spec 3.2) but
   // is not counted here (coordinator, after the review's finding 6).
@@ -117,7 +119,7 @@ const GradeLoopSteps: React.FC<GradeLoopStepsProps> = (props) => {
       {n > 1
         ? <button type="button" className={SECONDARY} onClick={() => onStep(n - 1)} data-step-back><ArrowLeft className="w-4 h-4" />{W.back}</button>
         : <span />}
-      {n === 1 && <button type="button" className={PRIMARY} onClick={() => onStep(2)} data-step-next>{W.start}<ArrowRight className="w-4 h-4" /></button>}
+      {n === 1 && <button type="button" className={PRIMARY} onClick={() => onStep(2)} data-step-next>{W.next}<ArrowRight className="w-4 h-4" /></button>}
       {n === 2 && <button type="button" className={PRIMARY} onClick={() => onStep(3)} data-step-next>{W.next}<ArrowRight className="w-4 h-4" /></button>}
       {n === 3 && <button type="button" className={PRIMARY} onClick={allLooksRight} data-all-looks-right><CheckCircle2 className="w-4 h-4" />{W.allLooksRight}</button>}
     </div>
@@ -158,6 +160,14 @@ const GradeLoopSteps: React.FC<GradeLoopStepsProps> = (props) => {
       <section className={show(1)} data-step-panel={1}>
         <h2 className="text-lg font-bold text-slate-800 mb-2">{W.steps[0]}</h2>
         {handwritten && <p className="text-sm text-gray-800 mb-2" data-pages-allowed>{W.pagesAllowed(total)}</p>}
+        {handwritten && (
+          // The blank answer page, shipped with the app: no outside address (clarity review, 13).
+          <p className="text-sm mb-2">
+            <a href="answer-page/GradeLoop_answer_page_GBGEN2.pdf" target="_blank" rel="noopener" className="text-blue-700 underline" data-print-answer-page>
+              {W.printAnswerPage}
+            </a>
+          </p>
+        )}
         <ul className="divide-y divide-gray-200 rounded-lg border border-gray-200 bg-white" data-units>
           {units.map(u => (
             <li key={u.id} className="px-3 py-2 flex flex-wrap items-baseline justify-between gap-x-3" data-unit={u.id}>
@@ -210,7 +220,7 @@ const GradeLoopSteps: React.FC<GradeLoopStepsProps> = (props) => {
                 pages={props.pages}
                 onLabel={props.onLabel}
                 oneChoice
-                words={{ heading: W.whichQuestion, done: W.everyPageLabelled }}
+                words={{ heading: W.whichQuestionOn, done: W.everyPageLabelled, fieldsCaption: W.youWrote, page: W.pageN }}
                 titles={titles}
               />
             )}
@@ -267,7 +277,7 @@ const GradeLoopSteps: React.FC<GradeLoopStepsProps> = (props) => {
                       value={p.choice?.part_id ?? ''}
                       onChange={(e) => { if (e.target.value) props.onLabel(key, e.target.value); }}
                       className={`mt-1 w-full min-h-[40px] rounded border px-1 text-sm font-semibold ${p.choice ? 'border-gray-300' : 'border-red-500 text-red-800'}`}
-                      aria-label={W.whichQuestion}
+                      aria-label={W.whichQuestionOn(p.page, props.pages.length)}
                       data-check-label
                     >
                       {!p.choice && <option value="">?</option>}

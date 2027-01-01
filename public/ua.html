@@ -85,7 +85,7 @@
   <p>
     This page shows what your browser says about itself. It is here to help
     diagnose display problems. Nothing on this page is saved and nothing is
-    sent anywhere &mdash; the text below is read from your browser and shown
+    sent anywhere: the text below is read from your browser and shown
     to you, and that is all it does. If you opened this page by mistake, you
     can close it.
   </p>
@@ -174,7 +174,7 @@
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(ua).then(
             function () { say('Copied.'); },
-            function () { say(selected ? 'Selected \u2014 copy it now.' : 'Select the text above to copy it.'); }
+            function () { say(selected ? 'Selected: copy it now.' : 'Select the text above to copy it.'); }
           );
           return;
         }
@@ -187,7 +187,7 @@
         }
       } catch (e) { /* fall through */ }
 
-      say(selected ? 'Selected \u2014 copy it now.' : 'Select the text above to copy it.');
+      say(selected ? 'Selected: copy it now.' : 'Select the text above to copy it.');
     });
   }
 })();

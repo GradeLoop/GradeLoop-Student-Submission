@@ -14,6 +14,8 @@ import { SELF_CHECK_WORDING as W, SelfCheckResult, selfCheckHeading } from '../s
  */
 export interface DownloadDone {
   fileName: string;
+  /** GradeLoop files: the heading, naming the file; shown when the file reads back complete. */
+  heading?: string;
   lines: string[];
   more: string[];
 }
@@ -28,10 +30,12 @@ interface SelfCheckPanelProps {
 /** DRAFT (E107): the heading when the file was saved and could not be read back. The alert's own first line. */
 export const DOWNLOAD_DONE_HEADING = 'Your submission file is saved.';
 
-/** DRAFTS (E107): the done panel's lines on a GradeLoop file (clarity review, finding 4). */
+/** The done panel on a GradeLoop file: the coordinator's E107 words, 31 December 2026, 18:46. */
 export const DOWNLOAD_DONE_WORDING = {
-  doNotOpen: 'Do not open or rename it.',
-  where: 'It is in your Downloads. On a phone, look in Files, then Downloads. If your browser asks to download it, say yes.',
+  saved: (fileName: string): string => `Your submission file is saved: ${fileName}.`,
+  hasPages: (n: number): string => `It has your ${n} ${n === 1 ? 'page' : 'pages'}.`,
+  handIn: 'Hand it in where your instructor asked. Do not open or rename it.',
+  where: 'It is in Downloads. On a phone, open Files, then Downloads.',
 } as const;
 
 const SelfCheckPanel: React.FC<SelfCheckPanelProps> = ({ result, download = null, onClose }) => {
@@ -44,7 +48,9 @@ const SelfCheckPanel: React.FC<SelfCheckPanelProps> = ({ result, download = null
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const heading = result ? selfCheckHeading(result) : DOWNLOAD_DONE_HEADING;
+  // A GradeLoop file names itself in the heading, unless it did not read back complete.
+  const heading = download?.heading && (!result || result.ok) ? download.heading
+    : result ? selfCheckHeading(result) : DOWNLOAD_DONE_HEADING;
   const ok = result ? result.ok : true;
 
   return (
@@ -79,7 +85,7 @@ const SelfCheckPanel: React.FC<SelfCheckPanelProps> = ({ result, download = null
           )}
           {download && (
             <div className="mt-3 text-sm text-gray-700 space-y-1" data-download-words>
-              <p className="font-mono text-xs break-all">{download.fileName}</p>
+              {!download.heading && <p className="font-mono text-xs break-all">{download.fileName}</p>}
               {download.lines.map(l => <p key={l}>{l}</p>)}
               {more
                 ? download.more.map(l => <p key={l} className="text-gray-600">{l}</p>)

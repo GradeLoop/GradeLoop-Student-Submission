@@ -78,12 +78,12 @@ export type PdfRefusal = 'empty' | 'encrypted' | 'damaged' | 'too_many_pages' | 
  */
 export const PDF_WORDING = {
   empty:
-    'This PDF is empty — it has no pages in it. Export your pages again from your notes app and add the new file.',
+    'This PDF is empty: it has no pages in it. Export your pages again from your notes app and add the new file.',
   encrypted:
     'This PDF is password-protected, so its pages cannot be read. Export it again from your notes app ' +
     'without a password, then add it.',
   damaged:
-    'This PDF could not be read — it may be damaged or only partly downloaded. Export it again from your ' +
+    'This PDF could not be read: it may be damaged or only partly downloaded. Export it again from your ' +
     'notes app and add the new file.',
   tooManyPages: (n: number, max: number = PDF_MAX_PAGES): string =>
     `This PDF has ${n} pages, and at most ${max} can be added from one file. ` +
@@ -101,15 +101,17 @@ export const PDF_WORDING = {
     `This PDF has ${n} pages, and Replace swaps one page. Use "Choose files" to add a PDF ` +
     'with several pages, or export just this page.',
   /** Ruling 7: pages that cannot register are skipped, and the student is told which. */
-  pagesNotUsed: (pages: number[], total: number): string => {
+  // `sheet`: the GradeLoop screens say "answer page" (coordinator 31 Dec 18:46, one name for one
+  // thing); the Assignment Maker path keeps "answer template" (André Knoesen, 10 Oct 2026).
+  pagesNotUsed: (pages: number[], total: number, sheet = 'answer template'): string => {
     const list = pages.length === 1
       ? `Page ${pages[0]}`
       : `Pages ${pages.slice(0, -1).join(', ')} and ${pages[pages.length - 1]}`;
     const it = pages.length === 1 ? 'it' : 'them';
     const was = pages.length === 1 ? 'was' : 'were';
-    return `${list} of ${total} ${was} not used: no answer template was found on ${it}. ` +
+    return `${list} of ${total} ${was} not used: no ${sheet} was found on ${it}. ` +
       `If ${pages.length === 1 ? 'that page is' : 'those pages are'} blank, nothing is lost. If you wrote ` +
-      `an answer there, write it on the answer template and export again.`;
+      `an answer there, write it on the ${sheet} and export again.`;
   },
   /**
    * Ruling 2: the electronic image answers take images and nothing else. A
@@ -121,7 +123,7 @@ export const PDF_WORDING = {
   /** The one line under the upload controls saying a PDF is welcome. */
   // Not "in order": the uploader's footers say order does not matter, and the
   // approved wording of 2026-09-25 forbids telling a student otherwise.
-  accepted: 'A PDF from a tablet notes app works too — each of its pages is added for you.',
+  accepted: 'A PDF from a tablet notes app works too: each of its pages is added for you.',
   notUsedHeading: 'Some pages were not used:',
 } as const;
 

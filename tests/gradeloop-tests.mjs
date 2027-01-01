@@ -366,7 +366,7 @@ await check('the instructions and the reference are drawn with their math', () =
 });
 
 await check('the start screen has the words given, and none about a zip', () => {
-  const start = app.slice(app.indexOf('How to Submit Your Assignment'), app.indexOf('Try Demo Assignment'));
+  const start = app.slice(app.indexOf('How to Submit Your Assignment'), app.indexOf('{HOME_WORDING.demo}'));
   const t = textOf(start);
   assert(t.includes('Open the assignment file your instructor gave you (or try the demo).'), 'line 1');
   assert(t.includes('Press Download submission to get one file, then hand in that file as your instructor asked.'), 'line 2');

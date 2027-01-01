@@ -66,6 +66,7 @@ const FILES = [
   'tests/gbgen2-registration-tests.mjs',
   'tests/gradeloop-handwritten-tests.mjs',
   'tests/no-claim-words-tests.mjs',
+  'tests/screen-words-tests.mjs',
 ];
 
 const DEFAULT_LIMIT_S = 300;

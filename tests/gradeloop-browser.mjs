@@ -557,7 +557,7 @@ try {
     await loader(b, NOT_ONE);
     await sleep(800);
     check('a file that is not an assignment gets the line given', b.dialogs.some(d => d.includes('This file is not an assignment. Open the assignment file your instructor gave you.')), b.dialogs.slice(-1).join());
-    await click(b, /Try Demo Assignment/);
+    await click(b, /Try a demo/);
     check('the demo opens, titled "(demo)"', await b.until(`document.body.innerText.includes('Homework 1 (demo)') && document.querySelectorAll('textarea').length === 2`, 5000));
     await type(b, 0, 'Invented: $V = IR$');
     await type(b, 1, 'Invented.');

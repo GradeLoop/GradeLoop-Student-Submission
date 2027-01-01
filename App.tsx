@@ -146,9 +146,11 @@ interface DownloadAcks {
 }
 
 /** DRAFT wording (E107): a backup opened with no assignment open. */
+/** The home screen's two controls (coordinator 31 Dec 18:46, E107). */
+const HOME_WORDING = { open: 'Open assignment file', demo: 'Try a demo' } as const;
 const BACKUP_NEEDS_ASSIGNMENT = 'Open the assignment file first, then open this backup.';
 const AUTOSAVE_FAILED =
-  'Auto-save failed — this browser is out of storage. Use "Save Backup" to keep your work.';
+  'Auto-save failed: this browser is out of storage. Use "Save Backup" to keep your work.';
 
 const NO_ACKS: DownloadAcks = { unfinished: false, shortfall: false, fit: false };
 
@@ -780,7 +782,7 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
   const handleRotatePage = async (id: string) => {
     const blob = await getPageBlob(id);
     if (!blob) {
-      setStatusMessage('That page image is no longer stored in this browser — upload it again to rotate it.');
+      setStatusMessage('That page image is no longer stored in this browser: upload it again to rotate it.');
       return;
     }
     try {
@@ -1115,7 +1117,7 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
             throw new LayoutMapError(
               `${source.name} says its layout id is ${layout.declaredLayoutId}, but its own ` +
               `rows come to ${layout.computedLayoutId}. The file has been edited or was not ` +
-              "downloaded completely — get the assignment file again."
+              "downloaded completely: get the assignment file again."
             );
           }
         }
@@ -1259,7 +1261,7 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
       "Backup file created.\n\n" +
       `File: ${fileName}\n\n` +
       "If your browser asks whether to download it, confirm. It saves wherever your " +
-      "browser puts downloads — the Files app on a phone, the Downloads folder on a computer.\n\n" +
+      "browser puts downloads: the Files app on a phone, the Downloads folder on a computer.\n\n" +
       "Keep this file somewhere safe: it is a backup of your work, not your submission."
     );
   };
@@ -1739,10 +1741,14 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
       // browsers suppress and which an in-app browser may never show. The same words as the alert
       // had; the first two lines in view, the rest behind "More" (bare bones, 31 Dec 13:50).
       setDownloadDone(gradeLoop ? {
-        // GradeLoop files: the review's glossary ("file", never "ZIP" or "package"), bare bones.
-        // DRAFTS (E107) but the first line, which is GradeLoop's cleared hand-in line.
+        // GradeLoop files: the coordinator's E107 words (31 Dec 18:46). The heading names the file;
+        // a handwritten file says how many pages it holds, as the app read them back from it.
         fileName: archive.fileName,
-        lines: [GRADELOOP_WORDING.downloadSubmit, DOWNLOAD_DONE_WORDING.doNotOpen],
+        heading: DOWNLOAD_DONE_WORDING.saved(archive.fileName),
+        lines: [
+          ...(typeof checked?.handedIn === 'number' ? [DOWNLOAD_DONE_WORDING.hasPages(checked.handedIn)] : []),
+          DOWNLOAD_DONE_WORDING.handIn,
+        ],
         more: [DOWNLOAD_DONE_WORDING.where],
       } : {
         fileName: archive.fileName,
@@ -2020,7 +2026,7 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
               <p className="text-gray-900 font-semibold text-lg">
                 {pdfProgress.phase === 'packaging' ? 'Packaging Submission' : 'Generating PDF'}
               </p>
-              <p className="text-gray-500 text-sm mt-1">Please wait — do not close this tab</p>
+              <p className="text-gray-500 text-sm mt-1">Please wait: do not close this tab</p>
             </div>
             {/* Step indicators */}
             <div className="w-full flex items-center gap-2 text-xs">
@@ -2109,7 +2115,7 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
             {!state.assignment ? (
               <div className="flex flex-col items-center justify-center min-h-[60vh] text-center text-gray-400 py-8">
                 <h2 className="text-xl font-semibold text-gray-600 mb-6">
-                  Welcome — let's get started
+                  Welcome: let's get started
                 </h2>
 
                 {/* How-To Guide */}
@@ -2147,16 +2153,16 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
                       onClick={() => homeFileRef.current?.click()}
                       className="flex items-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-lg shadow-lg font-bold"
                     >
-                      Open assignment file
+                      {HOME_WORDING.open}
                     </button>
+                    {/* The demo as a text link (coordinator 31 Dec 18:46, E107). */}
                     <button
+                      type="button"
                       onClick={handleLoadDemo}
-                      className="flex items-center gap-2 px-4 py-2 text-blue-700 underline font-medium"
+                      className="px-2 py-2 text-blue-700 underline font-medium"
+                      data-home-demo
                     >
-                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
-                      </svg>
-                      Try Demo Assignment
+                      {HOME_WORDING.demo}
                     </button>
                     <p className="text-xs text-gray-400 max-w-xs">
                       Try a sample homework with typed answers, math and photos.

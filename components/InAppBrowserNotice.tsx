@@ -60,7 +60,7 @@ const InAppBrowserNotice: React.FC<{ gradeLoop?: boolean }> = ({ gradeLoop = fal
               menu in the corner and choose &ldquo;Open in browser&rdquo;.
             </p>
             <p className="text-amber-800">
-              You can carry on here if you would rather — nothing is blocked. Check that every
+              You can carry on here if you would rather: nothing is blocked. Check that every
               page you photograph actually appears below.
             </p>
           </div>
