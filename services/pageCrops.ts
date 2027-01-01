@@ -11,7 +11,7 @@
 import { LayoutMap, LayoutRow, rowsForPage } from './layoutMap';
 import { RegistrationResult, registerPage } from './registration';
 import { CroppedRegion, cropGenericBox, cropRegion, cropRegions, cutGenericFieldsStrip } from './cropRegions';
-import { registerGbgen2Page } from './gbgen2Registration';
+import { gbgen2PageToPhoto, registerGbgen2Page } from './gbgen2Registration';
 import { GBGEN2_FIELDS_STRIP_MM, GBGEN2_LAYOUT_ID, GBGEN2_TEMPLATE_ID } from './gbgen2Page';
 import { GBGEN2_ROW } from './gradeloopHandwritten';
 import { GENERIC_FIELDS_STRIP_LONG_EDGE_PX, GENERIC_LAYOUT_ID, GENERIC_TEMPLATE_ID } from './genericSheet';
@@ -133,10 +133,12 @@ export const registerAndCropPage = async (
     if (!g2.usable || !g2.transform) {
       return { registration: g2, crops: [], layoutMismatch: null, template: GBGEN2_TEMPLATE_ID, layoutId: GBGEN2_LAYOUT_ID };
     }
-    const c = cropGenericBox(image, g2.transform, GBGEN2_ROW, GENERIC_CROP_LONG_EDGE_PX, null);
+    // The cut follows the box's border as found (gbgen2Registration.ts, 2a).
+    const cut = gbgen2PageToPhoto(g2.transform, g2.boxWarp);
+    const c = cropGenericBox(image, g2.transform, GBGEN2_ROW, GENERIC_CROP_LONG_EDGE_PX, null, cut);
     const s = GBGEN2_FIELDS_STRIP_MM;
     const stripRow = { ...GBGEN2_ROW, regionId: 'fields', partId: '', x0: s.x0 / PAGE_W_MM, y0: s.y0 / PAGE_H_MM, x1: s.x1 / PAGE_W_MM, y1: s.y1 / PAGE_H_MM };
-    const fieldsStrip = await rgbaToJpegBlob(cropRegion(image, g2.transform, stripRow, GENERIC_FIELDS_STRIP_LONG_EDGE_PX).image);
+    const fieldsStrip = await rgbaToJpegBlob(cropRegion(image, g2.transform, stripRow, GENERIC_FIELDS_STRIP_LONG_EDGE_PX, cut).image);
     return {
       registration: g2,
       crops: [{ row: GBGEN2_ROW, blob: await rgbaToJpegBlob(c.image), flags: c.flags,

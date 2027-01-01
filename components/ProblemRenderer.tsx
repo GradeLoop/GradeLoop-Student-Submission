@@ -4,6 +4,7 @@ import SubmissionWidget, { type AnswerUpdate, type ImagesAdded } from './Submiss
 import { maxCharactersOf } from '../services/gradeloopPackage';
 import { plural } from '../services/plural';
 import { LatexContent } from './KatexRenderer';
+import { STEPS_WORDING } from '../services/gradeloopSteps';
 
 interface ProblemRendererProps {
   problem: Problem;
@@ -122,12 +123,22 @@ const ProblemRenderer: React.FC<ProblemRendererProps> = ({ problem, problemIndex
                       // next update" after it had shipped. On the generic page the
                       // student then says which part each page is; on the printed
                       // sheet the QR does that, so the last clause is generic-only.
+                      // A GradeLoop file: the coordinator's words of 1 January 2027, 13:28 (E107, R6),
+                      // which drop "then say which part it is" (no step asks it of a file with one
+                      // handwritten choice; with more, step 2's labeller asks it itself).
+                      gradeLoop ? (
+                        <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-600" data-on-paper>
+                          <span className="font-medium text-slate-700">{STEPS_WORDING.onPaperLead}</span>{' '}
+                          {STEPS_WORDING.onPaperRest}
+                        </div>
+                      ) : (
                       <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-600">
                         <span className="font-medium text-slate-700">Answer on paper.</span>{' '}
                         Write this part in your handwritten work and upload the page in
                         <span className="font-medium"> Your Pages</span> above
                         {genericSheet ? ', then say which part it is.' : '.'}
                       </div>
+                      )
                     ) : (
                       <SubmissionWidget
                         type={widgetType}

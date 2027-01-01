@@ -9,8 +9,10 @@
 //
 //   1. a page turned 0, 90, 180 and 270 degrees, tilted, foreshortened, dim and blurred: registers,
 //      with the right top left, every mark predicted within 1 mm of where it was drawn
-//   2. refused: the hollow mark filled in; a corner square missing; a GBGEN1 layout (box at 57 mm);
-//      the Fall GBGEN1 photographs in tests/captures
+//   1a. a bowed page (a phone's lens, a sheet not quite flat) and André Knoesen's three photographs of
+//      1 January 2027 in tests/captures/gbgen2: read, the cut within 1.0 mm of the box all round
+//   2. refused: the hollow mark filled in (also on a bowed page); a corner square missing; a GBGEN1
+//      layout (box at 57 mm); a box 3.5 mm off; the Fall GBGEN1 photographs in tests/captures
 //   3. the Fall registration is untouched: a GBGEN1 photograph still registers through its QR
 // =====================================================
 
@@ -66,7 +68,7 @@ const drawPage = ({ box = page.GBGEN2_BOX_MM, hollow = true, drop = -1 } = {}) =
 };
 
 /** The page photographed: on a desk, under a perspective map, rotated, blurred, with noise. */
-const photograph = (g, { rot = 0, tilt = 0, squeeze = 0, fill = 0.75, light = 1, seed = 1 } = {}) => {
+const photograph = (g, { rot = 0, tilt = 0, squeeze = 0, fill = 0.75, light = 1, seed = 1, bow = 0 } = {}) => {
   const FW = 1650, FH = 2200;
   const [fw, fh] = rot % 180 === 0 ? [FW, FH] : [FH, FW];
   const ph = fill * FH, pw = ph * W / H;
@@ -81,8 +83,16 @@ const photograph = (g, { rot = 0, tilt = 0, squeeze = 0, fill = 0.75, light = 1,
   const toPage = hom.homographyFromQuad(corners, mm);
   const out = new Uint8ClampedArray(fw * fh * 4);
   let r = seed * 7919 + 13;
+  // `bow`: the page seen through a lens that bows straight lines (barrel, as phones leave it), so
+  // the photograph is no longer a plane's projection: a point at radius r from the frame's centre is
+  // drawn from r (1 + bow (r / half diagonal)^2) of the flat picture.
+  const half = Math.hypot(fw / 2, fh / 2);
+  const flat = (x, y) => {
+    const dx = x - fw / 2, dy = y - fh / 2, k = 1 + bow * (dx * dx + dy * dy) / (half * half);
+    return { x: fw / 2 + dx * k, y: fh / 2 + dy * k };
+  };
   for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) {
-    const p = hom.applyMatrix(toPage, { x, y });
+    const p = hom.applyMatrix(toPage, bow ? flat(x, y) : { x, y });
     let v = 95;
     const px = p.x * PX, py = p.y * PX;
     if (px >= 0 && py >= 0 && px < W - 1 && py < H - 1) {
@@ -105,7 +115,15 @@ const photograph = (g, { rot = 0, tilt = 0, squeeze = 0, fill = 0.75, light = 1,
     const o = (y * fw + x) * 4;
     blurred[o] = blurred[o + 1] = blurred[o + 2] = s / n; blurred[o + 3] = 255;
   }
-  return { image: { data: blurred, width: fw, height: fh }, toPhoto };
+  // Where a page point really is in this photograph (the inverse of `flat`, by a few fixed-point steps).
+  const where = (pt) => {
+    const q = hom.applyMatrix(toPhoto, pt);
+    if (!bow) return q;
+    let x = q.x, y = q.y;
+    for (let i = 0; i < 30; i++) { const f = flat(x, y); x += q.x - f.x; y += q.y - f.y; }
+    return { x, y };
+  };
+  return { image: { data: blurred, width: fw, height: fh }, toPhoto, where };
 };
 
 /** The worst distance, in page mm, between where the fit puts each mark and where it was drawn. */
@@ -146,6 +164,59 @@ for (const [what, opts] of GOOD) {
 }
 
 // =====================================================
+// 1 January 2027 (coordinator 13:06; André Knoesen 13:05: "It needs to pass that one"). A sheet
+// photographed through a phone's lens, or lying not quite flat, is not a plane's projection: its
+// straight lines bow by a millimetre or two. A fit on the four marks then misses the box corners
+// by more than 1.0 mm although the page is good, and cut the crop that far off the box. The cut is
+// now made at the box's own lines (ruling R6); what is held to 1.0 mm is how far the cut is from the
+// box, measured where nothing was fitted to it.
+section('1a. a bowed page: read, and cut where the box is');
+/** The worst distance, page mm, between where the fit puts the border and where it is in the photo. */
+const borderError = (r, where) => {
+  const b = page.GBGEN2_BOX_MM, h = page.GBGEN2_BORDER_MM / 2;
+  let worst = 0;
+  for (let i = 0; i <= 40; i++) {
+    const x = b.x0 + h + (b.x1 - b.x0 - 2 * h) * i / 40, y = b.y0 + h + (b.y1 - b.y0 - 2 * h) * i / 40;
+    for (const pt of [{ x, y: b.y0 + h }, { x, y: b.y1 - h }, { x: b.x0 + h, y }, { x: b.x1 - h, y }]) {
+      const want = where(pt), got = g2.gbgen2PageToPhoto(r.transform, r.boxWarp)(pt);
+      const scale = hom.localScale ? hom.localScale(r.transform, pt) : 1;
+      worst = Math.max(worst, Math.hypot(want.x - got.x, want.y - got.y) / scale);
+    }
+  }
+  return worst;
+};
+for (const [what, opts] of [
+  ['upright, filling the frame, the lines bowed', { rot: 0, fill: 0.9, bow: 0.05 }],
+  ['a quarter turn, the lines bowed', { rot: 90, fill: 0.85, bow: 0.05, tilt: 0.03 }],
+]) {
+  await check(`registers: ${what}; the marks' fit alone misses a box corner by more than 1.0 mm`, () => {
+    const { image, where } = photograph(blank, opts);
+    const r = g2.registerGbgen2Page(image);
+    assert(r.usable && r.status === 'ok', `${r.status} ${r.message} residual ${r.residualMm} corners ${r.boxCornerMm}`);
+    assert(Math.max(...r.boxCornerMm) > fmt.RESIDUAL_MAX_MM, `the marks' fit misses by ${Math.max(...r.boxCornerMm)} mm only: not the case this is for`);
+    const e = borderError(r, where);
+    assert(e <= fmt.RESIDUAL_MAX_MM, `the cut is ${e.toFixed(2)} mm from the box somewhere`);
+  });
+}
+// André Knoesen's photographs of 1 January 2027 (curled sheets, invented answers) are kept
+// outside this public repository (coordinator 14:26, R6): CERTIFIER runs them on every build.
+// Point GBGEN2_CURL_PHOTOS at their folder to run them here; every one must be read.
+const G2_DIR = process.env.GBGEN2_CURL_PHOTOS;
+if (G2_DIR && existsSync(G2_DIR)) {
+  const g2Photos = readdirSync(G2_DIR).filter(f => f.endsWith('.jpg')).sort();
+  await check(`the curled-sheet photographs are there (${g2Photos.length})`, () => {
+    assert(g2Photos.length >= 1, `${g2Photos.length} found`);
+  });
+  for (const f of g2Photos) {
+    await check(`read: ${f}, top left right, the cut within 1.0 mm of the box`, () => {
+      const r = g2.registerGbgen2Page(ingestLikeApp(join(G2_DIR, f)));
+      assert(r.usable && r.status === 'ok', `${r.status} ${r.message} residual ${r.residualMm} corners ${r.boxCornerMm}`);
+      assert(r.hollowAgrees && r.residualMm <= fmt.RESIDUAL_MAX_MM, `residual ${r.residualMm}`);
+    });
+  }
+} else results.push('  SKIP  the curled-sheet photographs are kept outside the repository (set GBGEN2_CURL_PHOTOS to run them)');
+
+// =====================================================
 section('2. refused');
 await check('the hollow mark filled in: refused, the student told which square', () => {
   const r = g2.registerGbgen2Page(photograph(drawPage({ hollow: false }), { rot: 90 }).image);
@@ -158,6 +229,14 @@ await check('a corner square missing: refused, asked for the whole sheet', () =>
 await check('a box where GBGEN1 has it (top at 57 mm): refused', () => {
   const r = g2.registerGbgen2Page(photograph(drawPage({ box: { x0: 12, y0: 57, x1: 203.9, y1: 257 } }), { rot: 180 }).image);
   assert(!r.usable, `${r.status} residual ${r.residualMm}`);
+});
+await check('a box 3.5 mm to the right of where GBGEN2 has it: refused (the border is not where the marks put it)', () => {
+  const r = g2.registerGbgen2Page(photograph(drawPage({ box: { x0: 15.5, y0: 46, x1: 207.4, y1: 257 } }), { rot: 0 }).image);
+  assert(!r.usable, `${r.status} residual ${r.residualMm}`);
+});
+await check('a bowed page with the hollow mark filled in: still refused', () => {
+  const r = g2.registerGbgen2Page(photograph(drawPage({ hollow: false }), { rot: 0, fill: 0.9, bow: 0.03 }).image);
+  assert(!r.usable && r.message === g2.GBGEN2_WORDING.hollow, `${r.status} ${r.message}`);
 });
 // `real/` is tracked and always present, so this check always runs on its photographs.
 // `generic_page/` is untracked by design (real handwriting stays out of a public

@@ -47,6 +47,7 @@ const FILES = {
   side: src('components/Sidebar.tsx'),
   selfCheck: src('services/selfCheck.ts'),
   flags: src('services/qualityFlags.ts'),
+  problem: src('components/ProblemRenderer.tsx'),
 };
 const has = (file, text) => FILES[file].includes(text);
 
@@ -121,6 +122,28 @@ const ROWS = [
 ];
 for (const [where, words, ok] of ROWS) check(`${where}: "${words}"`, ok);
 
+// ---------- 1 January 2027, 12:58 and 13:28 (R6, item 3): the note under a handwritten part, GradeLoop files ----------
+// Ruled (E107): the note becomes exactly this, and "then say which part it is" goes everywhere a
+// GradeLoop student is shown it. The Assignment Maker note is Fall's and stays as it was
+// (load-refusal-tests.mjs section 5 holds it byte for byte).
+console.log('\n  the note under a handwritten part (coordinator 1 Jan 2027, 12:58; words of 13:28)\n');
+const ON_PAPER_1258 = 'Answer on paper. Write this part on the answer page, and add a photo of the page above.';
+const glBranch = (() => {
+  const t = FILES.problem;
+  const start = t.indexOf('gradeLoop ? (\n                        <div');
+  const end = t.indexOf(') : (', start);
+  return start < 0 || end < 0 ? '' : t.slice(start, end);
+})();
+check(`Step 2, under a handwritten part: "${ON_PAPER_1258}"`,
+  `${W.onPaperLead} ${W.onPaperRest}` === ON_PAPER_1258
+    && glBranch.includes('{STEPS_WORDING.onPaperLead}') && glBranch.includes('{STEPS_WORDING.onPaperRest}'), glBranch.slice(0, 200));
+check('Step 2, under a handwritten part: the GradeLoop note never asks the student to say which part',
+  glBranch !== '' && !/which part|say which/i.test(glBranch)
+    && !Object.values(W).some(v => typeof v === 'string' && /which part it is|say which part/i.test(v)));
+check('Step 2, under a handwritten part: the Assignment Maker note is unchanged (Fall)',
+  has('problem', "{genericSheet ? ', then say which part it is.' : '.'}")
+    && has('problem', 'Write this part in your handwritten work and upload the page in'));
+
 // ---------- no draft left among them ----------
 console.log('\n  the drafts they replaced\n');
 const DRAFTS = [
@@ -134,6 +157,8 @@ const DRAFTS = [
   ['glRefusal', 'Below your answers there is a box'],
   ['glRefusal', 'Take me to the box<'],
   ['stops', 'no part chosen'],
+  ['steps', 'then say which part it is'],
+  ['labeller', 'then say which part it is'],
   ['stops', 'Fix these, then press Download submission again:'],
   ['uploader', 'Kept as it is.'],
   ['done', 'It is in your Downloads.'],

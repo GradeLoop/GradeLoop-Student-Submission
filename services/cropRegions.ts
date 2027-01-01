@@ -96,6 +96,8 @@ const inkFraction = (image: Rgba): number => {
  */
 export const cropRegion = (
   page: Rgba, transform: Matrix3, row: LayoutRow, longEdgePx?: number,
+  /** GBGEN2 only (1 Jan 2027): page mm to photograph pixels, when the cut follows the box's border. */
+  pageToPhoto?: (p: { x: number; y: number }) => { x: number; y: number },
 ): CroppedRegion => {
   const mm = fractionRectToMm({ x0: row.x0, y0: row.y0, x1: row.x1, y1: row.y1 });
   const wMm = mm.x1 - mm.x0;
@@ -116,7 +118,7 @@ export const cropRegion = (
     const my = mm.y0 + ((j + 0.5) / height) * hMm;
     for (let i = 0; i < width; i++) {
       const mx = mm.x0 + ((i + 0.5) / width) * wMm;
-      const p = applyMatrix(transform, { x: mx, y: my });
+      const p = pageToPhoto ? pageToPhoto({ x: mx, y: my }) : applyMatrix(transform, { x: mx, y: my });
       sampleRgba(page, p.x, p.y, data, (j * width + i) * 4);
     }
   }
@@ -149,8 +151,9 @@ export interface GenericBoxCrop extends CroppedRegion {
  */
 export const cropGenericBox = (
   page: Rgba, transform: Matrix3, row: LayoutRow, longEdgePx: number, sharpness: number | null,
+  pageToPhoto?: (p: { x: number; y: number }) => { x: number; y: number },
 ): GenericBoxCrop => {
-  const cut = cropRegion(page, transform, row, longEdgePx);
+  const cut = cropRegion(page, transform, row, longEdgePx, pageToPhoto);
   const measured = measureInk(cut.image, cut.pxPerMm);
   // "Blank" is claimed only on a photograph at least as sharp as the real
   // frames it was verified on. On a blurrier one a pencil line ruled across the

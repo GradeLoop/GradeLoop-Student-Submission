@@ -130,6 +130,9 @@ export const STEPS_WORDING = {
   pagesAllowed: (total: number): string => `Hand in up to ${n(total, 'page', 'pages')}.`,
   /** Step 1, handwritten: the blank answer page, shipped with the app (clarity review, 13). */
   printAnswerPage: 'Print the answer page',
+  /** Step 2, under a handwritten part (coordinator, 1 Jan 2027, 12:58, words of 13:28, R6 item 3): the first sentence is bold. */
+  onPaperLead: 'Answer on paper.',
+  onPaperRest: 'Write this part on the answer page, and add a photo of the page above.',
   /** Step 2, handwritten: the running count. More than the total is said, never blocked. */
   pageCount: (added: number, total: number): string =>
     `${n(added, 'page', 'pages')} added. This homework allows ${total}.`,
