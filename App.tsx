@@ -39,6 +39,7 @@ import { FitNotice, fitNoticeFromPayload } from './services/fitNotice';
 import { LayoutMapError, parseLayoutCsv } from './services/layoutMap';
 import { registerAndCropPage } from './services/pageCrops';
 import { PHOTO_TEST_ASSIGNMENT_FILE, PHOTO_TEST_QUERY } from './services/photoTest';
+import { STEPS_WORDING } from './services/gradeloopSteps';
 import { GBGEN1_MAP_CSV, GBGEN1_MAP_NAME, HAND_IN_STOP_WORDING, asGenericSheet, handInStops, isGradeLoopHandwritten, keptPageCrop } from './services/gradeloopHandwritten';
 import {
   chooseGenericProblem, fieldsUrlKey, genericCompletenessNotice, genericCoverage, genericCropRecord, isGenericSheet, labelGenericPage,
@@ -250,6 +251,8 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
   /** GradeLoop handwritten: the reasons the download stopped (H1, H5), or null. */
   const [handInStop, setHandInStop] = useState<string[] | null>(null);
   /** GradeLoop: a load that would replace answers, waiting for the student. */
+  /** GradeLoop: a page the student asked to remove, waiting for "Remove" or "Cancel" (fault C). */
+  const [removeAsk, setRemoveAsk] = useState<{ id: string; n: number } | null>(null);
   const [replaceAsk, setReplaceAsk] = useState<{ kind: 'replace' | 'other-backup'; go: () => void } | null>(null);
   /**
    * Counts loads. An image still being prepared when another assignment or a
@@ -486,9 +489,26 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
   // Reload of Phase 1.10 writes it first, so a reload loses nothing.
   const latestState = useRef(state);
   latestState.current = state;
+  /**
+   * Fault B (CERTIFIER 31 Dec 18:26): true when a GradeLoop draft for this same assignment is in
+   * the browser. An empty GradeLoop state is then saved over it, so a page the student removed does
+   * not come back on a reload. With no such draft, an empty state is not saved, as before.
+   */
+  const emptiedGradeLoopDraft = (assignment: Assignment | null): boolean => {
+    if (!isGradeLoop(assignment)) return false;
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (!saved) return false;
+      const parsed = JSON.parse(saved);
+      return isGradeLoop(parsed.assignment) && JSON.stringify(parsed.assignment) === JSON.stringify(assignment);
+    } catch {
+      return false;
+    }
+  };
   const saveNow = useCallback((): void => {
     const s = latestState.current;
-    if (Object.keys(s.submissionData).length === 0 && s.pages.length === 0) return;
+    // Nothing to save, unless it is a GradeLoop draft the student emptied (fault B, below).
+    if (Object.keys(s.submissionData).length === 0 && s.pages.length === 0 && !emptiedGradeLoopDraft(s.assignment)) return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
         assignment: s.assignment,
@@ -528,7 +548,10 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
       const serial = loadSerialRef.current;
       const stored = storedImages.current;
       if (!isGradeLoop(s.assignment)) return;
-      if (Object.keys(s.submissionData).length === 0 && s.pages.length === 0) return;
+      // Nothing to save, unless the student emptied a draft already saved for this assignment:
+      // the only page removed must stay removed after a reload (CERTIFIER 31 Dec 18:26, fault B),
+      // so the empty draft is saved over the old one.
+      if (Object.keys(s.submissionData).length === 0 && s.pages.length === 0 && !emptiedGradeLoopDraft(s.assignment)) return;
       await storeNewImages(s.submissionData, stored, storeBlob);
       if (serial !== loadSerialRef.current) return;
       const lastSaved = new Date().toISOString();
@@ -785,6 +808,14 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
   };
 
   const handleRemovePage = (id: string) => {
+    // GradeLoop files (CERTIFIER 31 Dec 18:26, fault C): asked in the page, "Remove page 3?", never
+    // by the browser's own box, which an in-app browser may suppress. The Assignment Maker path
+    // keeps its confirm, unchanged.
+    if (isGradeLoop(latestState.current.assignment)) {
+      const n = latestState.current.pages.findIndex(page => page.id === id) + 1;
+      if (n > 0) setRemoveAsk({ id, n });
+      return;
+    }
     // GUARD DIRECTION (standing rule, `CLAUDE.md`): **destructive**, fails
     // CLOSED, correct. A suppressed confirm returns false and the page is not
     // removed — the student taps Remove and nothing happens, which is annoying
@@ -792,14 +823,21 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
     if (!window.confirm("Remove this page? You can upload it again afterwards, but the answers cut from it will go with it.")) {
       return;
     }
+    removePage(id);
+  };
+
+  const removePage = (id: string) => {
     void deletePageBlob(id);
     dropPageUrl(id);
     setState(prev => {
       // Crops the student photographed directly are theirs, not this page's,
-      // and survive the page going away.
+      // and survive the page going away: they carry no `fromPage`. Every crop
+      // that does carry this page goes with it, the registered ones and a kept
+      // page's whole photo (E236) alike (CERTIFIER 31 Dec 18:26, fault A: a kept
+      // page removed was left in the count, in Check as "Page 0", and in the file).
       const crops: Record<string, CropRef> = {};
       for (const crop of cropList(prev.crops)) {
-        if (crop.fromPage === id && crop.cropSource === 'registration') {
+        if (crop.fromPage === id && (crop.cropSource === 'registration' || crop.cropSource === 'direct_capture')) {
           void deletePageBlob(cropKey(crop.regionId));
           void deletePageBlob(fieldsKey(crop.regionId));
           continue;
@@ -1941,6 +1979,15 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
           body={HAND_IN_STOP_WORDING.body}
           items={handInStop}
           safe={{ label: HAND_IN_STOP_WORDING.close, onClick: () => { setHandInStop(null); setGlStep(2); } }}
+        />
+      )}
+
+      {/* GradeLoop: "Remove page 3?", in the page (fault C). Cancel is the safe way back. */}
+      {removeAsk && (
+        <GradeLoopPanel
+          heading={STEPS_WORDING.removeAsk(removeAsk.n)}
+          safe={{ label: STEPS_WORDING.cancel, onClick: () => setRemoveAsk(null) }}
+          other={{ label: STEPS_WORDING.remove, onClick: () => { const { id } = removeAsk; setRemoveAsk(null); removePage(id); } }}
         />
       )}
 

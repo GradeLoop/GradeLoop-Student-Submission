@@ -15,6 +15,11 @@
 //   C. one unit (T7): no labelling step; every page under that unit;
 //   D. the ENG 6 Mini-Project 1 post-lab file (typed and image units): steps 1 to 4, a .bsz that
 //      passes selfCheck, and the typed answers in it as entered.
+//   E. as A, reloaded part way: the pages and their questions come back.
+//   F. faults A and C (CERTIFIER 31 Dec 18:26): a page the app cannot read, kept, given a question,
+//      then removed with the in-page "Remove page 3?" (Cancel first, then Remove): the count, Check
+//      and the file all lose it, no "Page 0", and no browser dialog at any point.
+//   G. fault B: the only page removed, then a reload: it does not come back.
 // In every run: no browser dialog, no request but the app's own files and version.json, and the
 // visible words on each step are counted.
 //
@@ -96,12 +101,23 @@ const oneUnit = writeJson('one.json', { ...photoTest, id: `${photoTest.id}-one`,
   problems: [{ id: 'p1', name: 'Problem 1', description: 'Invented.', subsections: [JSON.parse(JSON.stringify(unitOf('q00', '1', 2)))] }] });
 const two = await makePdf('two_pages.pdf', [['1  a  1 1', ['1(a) Invented answer']], ['1  b, c  1 1', ['1(b) and 1(c) Invented']]]);
 const forty = await makePdf('forty_pages.pdf', Array.from({ length: 40 }, (_, i) => [`${(i >> 1) + 1}  -  ${(i % 2) + 1} 2`, [`Invented answer, question ${(i >> 1) + 1}`]]));
+const oneOne = await makePdf('one_one.pdf', [['1  -  1 1', ['Invented, the only page']]]);
 const twoOne = await makePdf('two_one.pdf', [['1  -  1 2', ['Invented, page 1']], ['1  -  2 2', ['Invented, page 2']]]);
 const { PNG } = await import('pngjs');
 const png = new PNG({ width: 200, height: 120 });
 for (let i = 0; i < png.data.length; i += 4) { png.data[i] = 30; png.data[i + 1] = (i / 4) % 200; png.data[i + 2] = 200; png.data[i + 3] = 255; }
 const pngFile = join(TMP, 'invented_plot.png');
 writeFileSync(pngFile, PNG.sync.write(png));
+// A photo the app cannot read: a page-sized grey sheet with invented strokes and no corner marks.
+const unread = new PNG({ width: 1700, height: 2200 });
+for (let y = 0; y < 2200; y++) for (let x = 0; x < 1700; x++) {
+  const i = (y * 1700 + x) * 4;
+  const ink = (y % 90 < 4 && x > 200 && x < 1500) || (x % 350 < 4 && y > 300 && y < 1900);
+  const v = ink ? 40 : 200 + ((x * 7 + y * 13) % 30);
+  unread.data[i] = v; unread.data[i + 1] = v; unread.data[i + 2] = v; unread.data[i + 3] = 255;
+}
+const unreadFile = join(TMP, 'invented_unreadable_page.png');
+writeFileSync(unreadFile, PNG.sync.write(unread));
 
 // ---------- the app's own reading of a file ----------
 const sc = await loadModule('services/selfCheck.ts', 'steps_sc.mjs');
@@ -224,7 +240,7 @@ const handwritten = (pdf, expectPages, labelFor) => async ({ page, tap, pick, co
 browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', headless: true });
 const report = {};
 // --only A,D runs those alone.
-const ONLY = (arg('--only') ?? 'A,B,C,D,E').split(',');
+const ONLY = (arg('--only') ?? 'A,B,C,D,E,F,G').split(',');
 const want = (k) => ONLY.includes(k);
 try {
   if (want('A')) {
@@ -306,6 +322,74 @@ try {
   check('D: the typed answers in the file are the ones entered',
     Object.keys(typedText).length > 0 && Object.entries(typedText).every(([id, t]) => D.payload.submission_data[id]?.answer === t),
     `${Object.keys(typedText).length} typed; ${JSON.stringify(Object.fromEntries(Object.keys(typedText).map(id => [id, D.payload.submission_data[id]?.answer])))}`);
+  }
+  if (want('F')) {
+  section('F. faults A and C: a kept page, given a question, removed in the page');
+  const F = await run('F', join(REPO, 'tests/fixtures/gbgen2_photo_test.json'), async (ctx) => {
+    const { page, tap, pick } = ctx;
+    const out = await handwritten(two, 2, (n) => (n === 1 ? 'q00' : 'group:g1'))(ctx);
+    const panel = page.locator('[data-step-panel="2"]');
+    await pick(panel.locator('input[type="file"][multiple]'), unreadFile);
+    await panel.locator('[data-keep-page]').waitFor({ timeout: 120000 });
+    await tap(panel.locator('[data-keep-page]'));
+    await page.waitForFunction(() => Number(document.querySelector('[data-page-count]')?.getAttribute('data-page-count')) === 3, null, { timeout: 60000 });
+    const lab = panel.locator('[data-page-labeller]');
+    await lab.locator('button[data-part="q00"]').waitFor();
+    await page.waitForTimeout(400);
+    await tap(lab.locator('button[data-part="q00"]'));
+    out.keptCount = Number(await panel.locator('[data-page-count]').getAttribute('data-page-count'));
+    // Remove page 3: asked in the page; Cancel keeps it.
+    await tap(page.locator('[data-step-panel="2"] [aria-label="Remove page 3"]').first());
+    out.askHeading = (await page.locator('[data-gradeloop-panel] h2').innerText()).trim();
+    await tap(page.locator('[data-gradeloop-panel] button', { hasText: 'Cancel' }));
+    out.afterCancel = await page.locator('[data-step-panel="2"] [aria-label="Remove page 3"]').count();
+    await tap(page.locator('[data-step-panel="2"] [aria-label="Remove page 3"]').first());
+    await tap(page.locator('[data-gradeloop-panel] button', { hasText: 'Remove' }));
+    await page.waitForFunction(() => Number(document.querySelector('[data-page-count]')?.getAttribute('data-page-count')) === 2, null, { timeout: 30000 }).catch(() => {});
+    out.afterRemove = Number(await panel.locator('[data-page-count]').getAttribute('data-page-count'));
+    out.panelGone = await page.locator('[data-gradeloop-panel]').count() === 0;
+    out.checkPages = await page.locator('[data-step-panel="3"] [data-check-page]').count();
+    out.checkText = await page.locator('[data-step-panel="3"]').evaluate(el => el.textContent ?? '');
+    return out;
+  });
+  report.F = F;
+  common('F', F);
+  check('F: the kept page was counted before it was removed', F.keptCount === 3, `${F.keptCount}`);
+  check('F: "Remove page 3?" is asked in the page', F.askHeading === 'Remove page 3?', F.askHeading);
+  check('F: Cancel keeps the page', F.afterCancel > 0);
+  check('F: after Remove the count is 2 and the panel is gone', F.afterRemove === 2 && F.panelGone, `${F.afterRemove}`);
+  check('F: Check shows 2 pages and no "Page 0"', F.checkPages === 2 && !/Page 0/.test(F.checkText), `${F.checkPages}`);
+  check('F: the file passes selfCheck with 2 pages', F.checked.ok && F.checked.handedIn === 2 && F.payload.fixed_layout.pages === 2, JSON.stringify(F.checked));
+  check('F: the removed page is not in the file (2 pages, 3 crops, none kept)',
+    F.payload.pages.length === 2 && Object.keys(F.payload.crops).length === 3 && !JSON.stringify(F.payload).includes('kept_by_student'),
+    `${F.payload.pages.length} pages, ${Object.keys(F.payload.crops).length} crops`);
+  }
+  if (want('G')) {
+  section('G. fault B: the only page removed, then a reload');
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const page = await ctx.newPage();
+  const dialogs = [];
+  page.on('dialog', async d => { dialogs.push(d.message()); await d.accept(); });
+  await page.goto(BASE);
+  await page.locator('[data-welcome-notice] button', { hasText: 'Start' }).click();
+  await page.locator('input[data-home-open]').setInputFiles(oneUnit);
+  await page.waitForSelector('[data-gradeloop-steps]');
+  await page.locator('[data-step-panel="1"] [data-step-next]').click();
+  await page.locator('[data-step-panel="2"] input[type="file"][multiple]').setInputFiles(oneOne);
+  await page.waitForFunction(() => Number(document.querySelector('[data-page-count]')?.getAttribute('data-page-count')) === 1, null, { timeout: 120000 });
+  await page.waitForTimeout(2500);
+  await page.locator('[data-step-panel="2"] [aria-label="Remove page 1"]').first().click();
+  await page.locator('[data-gradeloop-panel] button', { hasText: 'Remove' }).click();
+  await page.waitForFunction(() => Number(document.querySelector('[data-page-count]')?.getAttribute('data-page-count')) === 0, null, { timeout: 30000 }).catch(() => {});
+  await page.waitForTimeout(2500);
+  await page.reload();
+  await page.waitForSelector('[data-gradeloop-steps]');
+  await page.waitForTimeout(3000);
+  const count = Number(await page.locator('[data-page-count]').getAttribute('data-page-count'));
+  const shown = await page.locator('[data-step-panel="2"] img').count();
+  await ctx.close();
+  check('G: no browser dialog', dialogs.length === 0, dialogs.join(' | '));
+  check('G: after the reload the removed page has not come back', count === 0 && shown === 0, `count ${count}, pictures ${shown}`);
   }
 } catch (err) {
   failed++;

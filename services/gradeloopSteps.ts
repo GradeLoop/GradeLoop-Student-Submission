@@ -143,6 +143,10 @@ export const STEPS_WORDING = {
   flagged: 'Flagged',
   retake: 'Retake',
   pageN: (k: number): string => `Page ${k}`,
+  /** Remove, asked in the page (CERTIFIER 31 Dec 18:26, fault C; coordinator 18:46). */
+  removeAsk: (k: number): string => `Remove page ${k}?`,
+  remove: 'Remove',
+  cancel: 'Cancel',
   /** Step 4. */
   download: 'Download',
 } as const;

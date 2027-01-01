@@ -13,7 +13,8 @@ import { AlertTriangle } from 'lucide-react';
  */
 interface GradeLoopPanelProps {
   heading: string;
-  body: string;
+  /** Left out when the heading says it all ("Remove page 3?"). */
+  body?: string;
   items?: string[];
   /** The way back. Changes nothing. */
   safe: { label: string; onClick: () => void };
@@ -51,7 +52,7 @@ const GradeLoopPanel: React.FC<GradeLoopPanelProps> = ({ heading, body, items = 
             <AlertTriangle className="w-5 h-5 text-amber-600 flex-shrink-0" aria-hidden="true" />
             {heading}
           </h2>
-          <p className="mt-2 text-sm text-gray-700">{body}</p>
+          {body && <p className="mt-2 text-sm text-gray-700">{body}</p>}
           {items.length > 0 && (
             <ul className="mt-3 list-disc pl-5 text-sm text-gray-900 space-y-1">
               {items.map((item, i) => <li key={i}>{item}</li>)}
@@ -71,6 +72,7 @@ const GradeLoopPanel: React.FC<GradeLoopPanelProps> = ({ heading, body, items = 
               type="button"
               onClick={other.onClick}
               className="flex-1 px-4 py-2.5 bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 rounded-lg font-medium text-sm transition-colors"
+              data-panel-other
             >
               {other.label}
             </button>
