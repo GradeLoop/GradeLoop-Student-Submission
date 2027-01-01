@@ -36,6 +36,7 @@ const sub = await loadModule('services/submissionPackage.ts', 'glh_sub.mjs');
 const photo = await loadModule('services/photoTest.ts', 'glh_photo.mjs');
 const sc = await loadModule('services/selfCheck.ts', 'glh_sc.mjs');
 const pi = await loadModule('services/personalInfo.ts', 'glh_pi.mjs');
+const steps = await loadModule('services/gradeloopSteps.ts', 'glh_steps.mjs');
 
 const FP = 'ab'.repeat(32);
 const unit = (id, name, extra = {}) => ({ id, name, description: '.', points: 2, submissionType: 'Handwritten', ...extra });
@@ -85,6 +86,30 @@ await check('every unit and group within its maximum, fewer than the maximum inc
   same(stops(['group:g1', 'q02', 'q03', 'q03']), [], 'stops'));
 await check('seal 169 q1: no page at all, the download stops and says so', () =>
   same(stops([]), [hw.NO_PAGE_STOP], 'stops'));
+await check('17:20 item 3: an unread photo not kept stops the download, naming it', () => {
+  const { pages, crops } = pagesLabelled(['q02']);
+  pages.push({ id: 'bad', file: 'page_2.jpg', width: 1, height: 1, registration: { status: 'failed' } });
+  same(hw.handInStops(a, crops, pages), [hw.unreadStop(2)], 'stops');
+});
+await check('17:20 item 3: only unread photos, none kept: they are named, not "No page added"', () => {
+  const pages = [{ id: 'bad', file: 'page_1.jpg', width: 1, height: 1, registration: { status: 'failed' } }];
+  same(hw.handInStops(a, {}, pages), [hw.unreadStop(1)], 'stops');
+});
+await check('17:20 item 3: a kept photo filed under a question does not stop', () => {
+  const { pages, crops } = pagesLabelled(['q02']);
+  const kept = { id: 'k', file: 'page_2.jpg', width: 1650, height: 2200, registration: { status: 'failed', keptByStudent: true } };
+  pages.push(kept);
+  const rec = hw.keptPageCrop(kept, 'c');
+  crops[rec.regionId] = { ...rec, partId: 'q03', partIds: ['q03'] };
+  same(hw.handInStops(a, crops, pages), [], 'stops');
+});
+await check('spec H3: one PDF may add the page maximums plus 10 (this file: 1 + 1 + 3 = 5, so 15)', () => {
+  const { total } = steps.handwrittenAllowance(a);
+  assert(total === 5 && steps.pdfLimit(total) === 15, `total ${total}, limit ${steps.pdfLimit(total)}`);
+});
+const SRC_STEPS = readFileSync('components/GradeLoopSteps.tsx', 'utf8');
+await check('spec H3: the step screen passes that limit to the uploader', () =>
+  assert(/pdfMaxPages=\{pdfLimit\(total\)\}/.test(SRC_STEPS), 'the uploader is not given pdfLimit(total)'));
 await check('H5: a page with no part names the page', () =>
   same(stops(['group:g1', '', 'q02']), ['Page 2 has no part chosen. Choose its part, or remove the page.'], 'stops'));
 await check('H1, a unit over by one: the E196 sentence', () =>

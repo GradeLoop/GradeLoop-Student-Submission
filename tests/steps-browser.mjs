@@ -109,7 +109,7 @@ const sc = await loadModule('services/selfCheck.ts', 'steps_sc.mjs');
 // ---------- one run ----------
 const words = (t) => t.split(/\s+/).filter(w => /[A-Za-z0-9]/.test(w)).length;
 
-const run = async (label, assignmentFile, drive) => {
+const run = async (label, assignmentFile, drive, opts = {}) => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, acceptDownloads: true,
     userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36' });
   const page = await ctx.newPage();
@@ -150,6 +150,21 @@ const run = async (label, assignmentFile, drive) => {
   await countStep(1);
   await tap(page.locator('[data-step-panel="1"] [data-step-next]'));
   const out = await drive({ page, tap, pick, countStep });
+  if (opts.reload) {
+    // Coordinator 31 Dec 17:20, item 1: the page is closed or reloaded part way. Wait past the
+    // autosave, reload, and the pages and their questions must be back.
+    await page.waitForTimeout(2500);
+    await page.reload();
+    await page.waitForSelector('[data-gradeloop-steps]');
+    if (await page.locator('[data-step-panel="1"]').count()) await page.locator('[data-step-panel="1"] [data-step-next]').click();
+    await page.waitForFunction((n) => Number(document.querySelector('[data-page-count]')?.getAttribute('data-page-count')) === n,
+      opts.reload, { timeout: 60000 }).catch(() => {});
+    out.afterReload = {
+      count: Number(await page.locator('[data-page-count]').getAttribute('data-page-count').catch(() => '0')),
+      labellerDone: await page.locator('[data-page-labeller] [data-labeller-done]').count(),
+      images: await page.evaluate(() => [...document.querySelectorAll('[data-step-panel="2"] img')].filter(i => i.complete && i.naturalWidth > 0).length),
+    };
+  }
   // Step 3: one check of everything.
   await tap(page.locator('[data-step-panel="2"] [data-step-next]'));
   await countStep(3);
@@ -209,7 +224,7 @@ const handwritten = (pdf, expectPages, labelFor) => async ({ page, tap, pick, co
 browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', headless: true });
 const report = {};
 // --only A,D runs those alone.
-const ONLY = (arg('--only') ?? 'A,B,C,D').split(',');
+const ONLY = (arg('--only') ?? 'A,B,C,D,E').split(',');
 const want = (k) => ONLY.includes(k);
 try {
   if (want('A')) {
@@ -228,6 +243,18 @@ try {
   check('A: one tap signed off every page ("All looks right")', Object.values(A.payload.crops).every(c => c.student_review === 'signed_off'),
     JSON.stringify(Object.values(A.payload.crops).map(c => c.student_review)));
 
+  }
+  if (want('E')) {
+  section('E. the same, reloaded part way (coordinator 31 Dec 17:20, item 1)');
+  const E = await run('E', join(REPO, 'tests/fixtures/gbgen2_photo_test.json'),
+    handwritten(two, 2, (n) => (n === 1 ? 'q00' : 'group:g1')), { reload: 2 });
+  report.E = E;
+  common('E', E);
+  check('E: after the reload both pages are back', E.afterReload.count === 2, JSON.stringify(E.afterReload));
+  check('E: after the reload every page still has its question', E.afterReload.labellerDone === 1, JSON.stringify(E.afterReload));
+  check('E: after the reload the page pictures show', E.afterReload.images >= 2, JSON.stringify(E.afterReload));
+  check('E: the file passes selfCheck, 2 pages, every crop under its unit', E.checked.ok && E.checked.handedIn === 2 &&
+    Object.values(E.payload.crops).every(c => typeof c.unit_id === 'string'), JSON.stringify(E.checked));
   }
   if (want('B')) {
   section('B. 20 units, 40 pages');

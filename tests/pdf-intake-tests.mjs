@@ -319,6 +319,17 @@ await refusedAs('a well-formed PDF with no pages in it', emptyDocument, 'empty',
   const n = I.PDF_MAX_PAGES + 1;
   await refusedAs(`a ${n}-page PDF`, jsPdfBytes(doc), 'too_many_pages', I.PDF_WORDING.tooManyPages(n));
 }
+{
+  // Spec H3: on a GradeLoop handwritten file the limit is the assignment's page maximums plus 10,
+  // passed in, and the refusal names that number, not 40.
+  const doc = new jsPDF({ unit: 'pt', format: 'letter' });
+  for (let i = 1; i < 14; i++) doc.addPage();
+  await checkAsync('a 14-page PDF against a limit of 13: refused, naming 13', async () => {
+    const out = await I.splitPdf(jsPdfBytes(doc), engine, surfaces, { maxPages: 13 });
+    assert(out.ok === false && out.refusal === 'too_many_pages', JSON.stringify(out.refusal));
+    assert(out.message === I.PDF_WORDING.tooManyPages(14, 13) && /at most 13 /.test(out.message), out.message);
+  });
+}
 await checkAsync('the password-protected PDF really is password-protected (the refusal is not vacuous)', async () => {
   let name = null;
   const task = pdfjs.getDocument({ data: encrypted.slice(), verbosity: 0 });

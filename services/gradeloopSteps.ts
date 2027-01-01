@@ -61,6 +61,9 @@ export const handwrittenAllowance = (a: GradeLoopAssignment): { choices: Generic
   return { choices, total };
 };
 
+/** Spec H3 (coordinator, 29 Dec 14:42): one PDF may add the assignment's total of page maximums plus 10. */
+export const pdfLimit = (total: number): number => total + 10;
+
 export const hasHandwritten = (a: GradeLoopAssignment): boolean =>
   a.problems.some(p => p.subsections.some(u => u.submissionType === 'Handwritten'));
 

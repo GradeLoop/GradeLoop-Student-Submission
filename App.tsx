@@ -144,6 +144,8 @@ interface DownloadAcks {
   fit: boolean;
 }
 
+/** DRAFT wording (E107): a backup opened with no assignment open. */
+const BACKUP_NEEDS_ASSIGNMENT = 'Open the assignment file first, then open this backup.';
 const AUTOSAVE_FAILED =
   'Auto-save failed — this browser is out of storage. Use "Save Backup" to keep your work.';
 
@@ -363,7 +365,7 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
    * object store, so pruning against the pages alone deletes every crop.
    */
   const hydrateStoredImages = useCallback(async (
-    pages: PageRef[], crops: Record<string, CropRef>
+    pages: PageRef[], crops: Record<string, CropRef>, alsoKeep: string[] = [],
   ) => {
     for (const page of pages) {
       const blob = await getPageBlob(page.id);
@@ -381,6 +383,8 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
       ...pages.map((p) => p.id),
       ...Object.keys(crops).map(cropKey),
       ...Object.keys(crops).map(fieldsKey),
+      // A GradeLoop draft's image answers live in the same store (answerStore.ts).
+      ...alsoKeep,
     ]);
   }, [setPageUrl, setCropUrl]);
 
@@ -427,16 +431,24 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
       try {
         const parsed = JSON.parse(saved);
         // Only restore if version matches or simple check passes
-        if (isGradeLoop(parsed.assignment) && parsed.submissionData) {
+        if (isGradeLoop(parsed.assignment) && (parsed.submissionData || Array.isArray(parsed.pages))) {
           // The images come out of the larger store first, so what is shown is
           // whole and nothing can be saved over it half restored.
           const serial = loadSerialRef.current;
-          void restoreImages(parsed.submissionData, storedImages.current, getPageBlob).then(({ data, missing }) => {
+          void restoreImages(parsed.submissionData ?? {}, storedImages.current, getPageBlob).then(({ data, missing }) => {
             if (serial !== loadSerialRef.current) return;
+            // Handwritten pages, their questions, checks and any kept page (E236) come back with
+            // the answers (coordinator 31 Dec 17:20, item 1). Their bitmaps are in the larger store.
+            const pages: PageRef[] = Array.isArray(parsed.pages) ? parsed.pages : [];
+            const crops: Record<string, CropRef> =
+              parsed.crops && typeof parsed.crops === 'object' ? parsed.crops : {};
             setState(prev => ({
-              ...prev, assignment: parsed.assignment, submissionData: data, pages: [], layout: null, crops: {},
+              ...prev, assignment: parsed.assignment, submissionData: data, pages, layout: parsed.layout ?? null, crops,
               lastSaved: parsed.lastSaved || null, privacyAcknowledged: true,
             }));
+            if (pages.length > 0 || Object.keys(crops).length > 0) {
+              void hydrateStoredImages(pages, crops, [...storedImages.current.values()]);
+            }
             if (missing > 0) setLoadRefusal({ kind: 'gradeloop', message: GRADELOOP_WORDING.imagesMissing(missing) });
           }).catch(err => console.error('Failed to restore session', err));
         } else if (parsed.submissionData) {
@@ -488,6 +500,17 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
       console.error('Save before reload failed', err);
     }
   }, []);
+  // A phone may drop a page it has hidden (the camera, another app) without warning: save the
+  // moment the page is hidden, not only a second after the last change (coordinator 31 Dec 17:20).
+  useEffect(() => {
+    const onHide = (): void => { if (document.visibilityState === 'hidden') saveNow(); };
+    document.addEventListener('visibilitychange', onHide);
+    window.addEventListener('pagehide', saveNow);
+    return () => {
+      document.removeEventListener('visibilitychange', onHide);
+      window.removeEventListener('pagehide', saveNow);
+    };
+  }, [saveNow]);
   /** Phase 1.10: keep the work, then load the live build. Bitmaps are already in IndexedDB. */
   const reloadKeepingWork = useCallback((): void => {
     saveNow();
@@ -504,14 +527,16 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
       const s = latestState.current;
       const serial = loadSerialRef.current;
       const stored = storedImages.current;
-      if (!isGradeLoop(s.assignment) || Object.keys(s.submissionData).length === 0) return;
+      if (!isGradeLoop(s.assignment)) return;
+      if (Object.keys(s.submissionData).length === 0 && s.pages.length === 0) return;
       await storeNewImages(s.submissionData, stored, storeBlob);
       if (serial !== loadSerialRef.current) return;
       const lastSaved = new Date().toISOString();
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
           assignment: s.assignment, submissionData: withReferences(s.submissionData, stored),
-          pages: [], layout: null, crops: {}, lastSaved,
+          // The handwritten pages' records; their bitmaps are already in the larger store.
+          pages: s.pages, layout: s.layout, crops: s.crops, lastSaved,
         }));
         setState(now => ({ ...now, lastSaved }));
       } catch (err) {
@@ -1210,6 +1235,9 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
     if (restoredPages.length > 0 || Object.keys(restoredCrops).length > 0) {
       setStatusMessage('Restoring your pages...');
       await clearPageBlobs();
+      // The store is empty now, image answers included: forget what it held, so the next
+      // autosave stores them again rather than pointing at keys that are gone.
+      storedImages.current.clear();
       dropAllPageUrls();
       dropAllCropUrls();
       for (const page of restoredPages) {
@@ -1292,18 +1320,12 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
           return;
         }
 
-        // We need the assignment structure to render
-        // GUARD DIRECTION: **constructive** (restoring the student's answers),
-        // fails CLOSED. **This one is on the wrong side of the rule** — a
-        // suppressed confirm silently declines to restore a backup. Not urgent:
-        // the work is still in the file and the restore can be retried in a
-        // fresh tab. Audit item 4.
-        if (!state.assignment && !window.confirm(
-          "You haven't loaded an assignment file yet.\n\n" +
-          "This backup might not display correctly without the original assignment structure.\n\n" +
-          "Recommended: First upload the assignment file, then load your backup.\n\n" +
-          "Continue anyway?"
-        )) {
+        // Coordinator 31 Dec 17:20, item 2: with no assignment open, a backup has nothing to show
+        // its work on, so it is not applied and the student is told what to open first. (This was
+        // a window.confirm, audit item 4: a suppressed confirm declined in silence, and an
+        // accepted one said "restored" over an empty screen.)
+        if (!latestState.current.assignment) {
+          setLoadRefusal({ kind: 'gradeloop', message: BACKUP_NEEDS_ASSIGNMENT });
           return;
         }
 

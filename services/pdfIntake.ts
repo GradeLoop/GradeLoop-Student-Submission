@@ -85,8 +85,8 @@ export const PDF_WORDING = {
   damaged:
     'This PDF could not be read — it may be damaged or only partly downloaded. Export it again from your ' +
     'notes app and add the new file.',
-  tooManyPages: (n: number): string =>
-    `This PDF has ${n} pages, and at most ${PDF_MAX_PAGES} can be added from one file. ` +
+  tooManyPages: (n: number, max: number = PDF_MAX_PAGES): string =>
+    `This PDF has ${n} pages, and at most ${max} can be added from one file. ` +
     'Export only the pages with your answers on them.',
   // True of every way a PDF runs out of time: opening, one page, or the whole
   // file. No resolution advice: the student is asked for something they can
@@ -125,12 +125,12 @@ export const PDF_WORDING = {
   notUsedHeading: 'Some pages were not used:',
 } as const;
 
-export const refusalMessage = (refusal: PdfRefusal, pageCount = 0): string => {
+export const refusalMessage = (refusal: PdfRefusal, pageCount = 0, maxPages: number = PDF_MAX_PAGES): string => {
   switch (refusal) {
     case 'empty': return PDF_WORDING.empty;
     case 'encrypted': return PDF_WORDING.encrypted;
     case 'damaged': return PDF_WORDING.damaged;
-    case 'too_many_pages': return PDF_WORDING.tooManyPages(pageCount);
+    case 'too_many_pages': return PDF_WORDING.tooManyPages(pageCount, maxPages);
     case 'too_slow': return PDF_WORDING.tooSlow;
     case 'unavailable': return PDF_WORDING.unavailable;
   }
@@ -264,7 +264,7 @@ export const splitPdf = async <Out>(
   const maxPages = options.maxPages ?? PDF_MAX_PAGES;
   const left = (): number => fileTimeout - (Date.now() - started);
   const refuse = (refusal: PdfRefusal, pageCount = 0): PdfSplit<Out> =>
-    ({ ok: false, refusal, pageCount, message: refusalMessage(refusal, pageCount) });
+    ({ ok: false, refusal, pageCount, message: refusalMessage(refusal, pageCount, maxPages) });
 
   if (data.length === 0) return refuse('empty');
   if (!hasPdfHeader(data)) return refuse('damaged');

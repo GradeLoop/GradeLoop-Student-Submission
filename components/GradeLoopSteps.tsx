@@ -5,7 +5,7 @@ import type { IngestedPage } from '../imageIngest';
 import type { GradeLoopAssignment } from '../services/gradeloopPackage';
 import { unitsOfChoice } from '../services/gradeloopHandwritten';
 import {
-  STEPS_WORDING as W, autoLabels, handwrittenAllowance, hasHandwritten, hasTyped, labelledPages, typedAnswers, unitsToHandIn,
+  STEPS_WORDING as W, autoLabels, handwrittenAllowance, hasHandwritten, hasTyped, labelledPages, pdfLimit, typedAnswers, unitsToHandIn,
 } from '../services/gradeloopSteps';
 import type { SubmissionData } from '../types';
 import { LatexContent } from './KatexRenderer';
@@ -195,6 +195,7 @@ const GradeLoopSteps: React.FC<GradeLoopStepsProps> = (props) => {
               onMovePage={props.onMovePage}
               onRotatePage={props.onRotatePage}
               onKeepPage={props.onKeepPage}
+              pdfMaxPages={pdfLimit(total)}
               genericSheet
               acceptGbgen2
               compact

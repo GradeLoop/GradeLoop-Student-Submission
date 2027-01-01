@@ -80,7 +80,11 @@ const surfaces: PdfSurfaces<Blob> = {
  * Splits a picked PDF into page PNGs. Never throws: a file pdf.js cannot load
  * (or a chunk that could not be fetched) comes back as a named refusal.
  */
-export const splitPdfFile = async (file: File): Promise<PdfSplit<Blob>> => {
+/**
+ * `maxPages`: on a GradeLoop handwritten file, the assignment's total of page maximums plus 10
+ * (spec H3); left out, the Assignment Maker's 40.
+ */
+export const splitPdfFile = async (file: File, maxPages?: number): Promise<PdfSplit<Blob>> => {
   const data = new Uint8Array(await file.arrayBuffer());
   let pdf: PdfEngine;
   try {
@@ -88,5 +92,5 @@ export const splitPdfFile = async (file: File): Promise<PdfSplit<Blob>> => {
   } catch {
     return { ok: false, refusal: 'unavailable', pageCount: 0, message: refusalMessage('unavailable') };
   }
-  return splitPdf(data, pdf, surfaces);
+  return splitPdf(data, pdf, surfaces, maxPages === undefined ? {} : { maxPages });
 };

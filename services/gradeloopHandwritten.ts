@@ -178,6 +178,11 @@ const pagesWord = (n: number): string => (n === 1 ? 'page' : 'pages');
 /** The stop for a handwritten assignment with no page (seal 169, question 1). DRAFT wording (E107). */
 export const NO_PAGE_STOP = 'No page added. Add your pages, then download.';
 
+/** A photo the app could not read and the student has not kept. DRAFT wording (E107). */
+export const unreadStop = (n: number): string => `Page ${n} could not be read. Retake it, remove it or keep it.`;
+/** A photo of some other sheet (no keep offered). DRAFT wording (E107). */
+export const notAnswerPageStop = (n: number): string => `Page ${n} is not the answer page. Retake it on the answer page, or remove it.`;
+
 /**
  * Every reason the download stops, as the sentences the student reads, in page order then the
  * file's order (E196, E200 item 4):
@@ -200,7 +205,14 @@ export const handInStops = (
   // with typed answers still hands those in.
   const allHandwritten = a.problems.every(p =>
     (p.subsections as GradeLoopSubsection[]).every(u => u.submissionType === 'Handwritten'));
-  if (allHandwritten && ordered.length === 0) {
+  // E236, first half (coordinator 31 Dec 17:20, item 3): a photo the app could not read goes
+  // into no file unless the student keeps it. Retake, remove or keep; the download waits.
+  pages.forEach((p, i) => {
+    const st = p.registration?.status;
+    if (st === 'failed' && !p.registration?.keptByStudent) out.push(unreadStop(i + 1));
+    if (st === 'layout_mismatch') out.push(notAnswerPageStop(i + 1));
+  });
+  if (allHandwritten && ordered.length === 0 && out.length === 0) {
     out.push(NO_PAGE_STOP);
     return out;
   }

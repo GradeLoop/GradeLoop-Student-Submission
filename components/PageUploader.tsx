@@ -34,6 +34,8 @@ interface PageUploaderProps {
   onMovePage: (id: string, delta: number) => void;
   /** Rewrites the stored bitmap a quarter turn clockwise. */
   onRotatePage: (id: string) => Promise<void>;
+  /** GradeLoop handwritten only (spec H3): the most pages one PDF may add; left out, 40. */
+  pdfMaxPages?: number;
   /** GradeLoop only (E236): keep a page the app could not read, as a whole photo. */
   onKeepPage?: (id: string) => void;
   /**
@@ -60,7 +62,7 @@ interface Rejection {
 }
 
 const PageUploader: React.FC<PageUploaderProps> = ({
-  pages, pageUrls, onAddPage, onReplacePage, onRemovePage, onMovePage, onRotatePage, onKeepPage,
+  pages, pageUrls, onAddPage, onReplacePage, onRemovePage, onMovePage, onRotatePage, onKeepPage, pdfMaxPages,
   genericSheet = false, acceptGbgen2 = false, compact = false,
 }) => {
   const chooseRef = useRef<HTMLInputElement>(null);
@@ -133,7 +135,7 @@ const PageUploader: React.FC<PageUploaderProps> = ({
     file: File, failures: Rejection[], skipped: Rejection[], onePageOnly: boolean,
   ): Promise<IngestedPage[]> => {
     const sourceName = file.name || 'document.pdf';
-    const split = await splitPdfFile(file);
+    const split = await splitPdfFile(file, pdfMaxPages);
     if (split.ok === false) {
       failures.push({ sourceName, reason: split.message });
       return [];
