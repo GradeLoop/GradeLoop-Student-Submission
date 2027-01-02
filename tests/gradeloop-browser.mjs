@@ -552,8 +552,8 @@ try {
     await b.open();
     const start = (await b.evaluate(`document.getElementById('main-scroll').innerText`)).replace(/\s+/g, ' ');
     check('the start screen has the three steps given (1 Jan 09:20), and names no zip', start.includes('Open the assignment file.')
-      && start.includes('Answer the questions.') && start.includes('Download, and hand in the .bsz file where your instructor asked.')
-      && !start.includes('Download submission') && !/\bzip\b/i.test(start), start);
+      && start.includes('Answer the questions.') && start.includes('Download, and hand in the file where your instructor asked.')
+      && !start.includes('Download submission') && !/\bzip\b/i.test(start) && !start.includes('.bsz'), start);
     await b.shot('start_screen');
     check('the line under the demo button is the one given', start.includes('Try a sample homework with typed answers, math and photos.'));
     await loader(b, NOT_ONE);

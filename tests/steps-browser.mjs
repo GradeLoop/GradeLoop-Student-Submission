@@ -309,7 +309,7 @@ try {
     ['Open assignment file', 'Try a demo', 'Open backup'].every(w => A.home.buttons.includes(w)) && A.home.sideDemo === 'Try a demo' && A.home.sideDemoIsLink,
     JSON.stringify(A.home.buttons));
   check('A: home: the three steps of 09:20', JSON.stringify(A.home.howTo) === JSON.stringify(['1 Open the assignment file.', '2 Answer the questions.',
-    '3 Download, and hand in the .bsz file where your instructor asked.']), JSON.stringify(A.home.howTo));
+    '3 Download, and hand in the file where your instructor asked.']), JSON.stringify(A.home.howTo));
   check('A: home and side panel: none of the old words ("Upload assignment", "Try Demo Assignment", "Load Work", "Save Backup", "Download submission")',
     !/Upload assignment|Try Demo Assignment|Load Work|Save Backup|Download submission/.test(A.home.text), (A.home.text.match(/.*(Upload assignment|Try Demo Assignment|Load Work|Save Backup|Download submission).*/) ?? [''])[0]);
   check('A: the done panel heading, with the long file name, wraps inside the panel at 390 pixels',

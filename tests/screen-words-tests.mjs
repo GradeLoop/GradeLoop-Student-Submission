@@ -61,8 +61,8 @@ const ROWS = [
   ['Home', 'Open assignment file', has('app', "open: 'Open assignment file'") && has('app', '{HOME_WORDING.open}')],
   ['Home', 'Try a demo (a text link)', has('app', "demo: 'Try a demo'") && has('app', '{HOME_WORDING.demo}')],
   // Coordinator 1 Jan 2027, 09:20 (E107), after ONBOARDING 0755 and 0812.
-  ['Home, How to Submit', '1. Open the assignment file. 2. Answer the questions. 3. Download, and hand in the .bsz file where your instructor asked.',
-    has('app', "'Open the assignment file.',\n    'Answer the questions.',\n    'Download, and hand in the .bsz file where your instructor asked.',")
+  ['Home, How to Submit', '1. Open the assignment file. 2. Answer the questions. 3. Download, and hand in the file where your instructor asked.',
+    has('app', "'Open the assignment file.',\n    'Answer the questions.',\n    'Download, and hand in the file where your instructor asked.',")
     && [0, 1, 2].every(i => has('app', `{HOME_WORDING.howTo[${i}]}`))],
   ['Home, tip', 'Save backup', has('app', 'Use "Save backup" to keep a copy')],
   ['Side panel', 'Open assignment file', has('side', "open: 'Open assignment file'") && has('side', '{SIDE_PANEL_WORDING.open}')],

@@ -154,10 +154,11 @@ const HOME_WORDING = {
   demo: 'Try a demo',
   // The three steps of "How to Submit" (coordinator 1 Jan 2027, 09:20, E107). The home page comes
   // before any file is open, so these are everyone's words; the numbers are drawn beside them.
+  // Step 3 names no file type (coordinator 1 Jan 2027, 17:08, E107): a GradeLoop file is .bsz, a Fall one .zip.
   howTo: [
     'Open the assignment file.',
     'Answer the questions.',
-    'Download, and hand in the .bsz file where your instructor asked.',
+    'Download, and hand in the file where your instructor asked.',
   ],
 } as const;
 const BACKUP_NEEDS_ASSIGNMENT = 'Open the assignment file first, then open this backup.';
