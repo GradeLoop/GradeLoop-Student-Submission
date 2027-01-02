@@ -21,6 +21,7 @@ import { STEPS_WORDING } from '../services/gradeloopSteps';
 export const COMPACT_WORDING = {
   pageRead: STEPS_WORDING.pageRead,
   notReadable: STEPS_WORDING.notReadable,
+  notReadableHow: STEPS_WORDING.notReadableHow,
   notTheAnswerPage: 'Not readable. Retake or remove.',
   keep: STEPS_WORDING.keep,
   more: STEPS_WORDING.more,
@@ -72,6 +73,8 @@ const PageUploader: React.FC<PageUploaderProps> = ({
   pages, pageUrls, onAddPage, onReplacePage, onRemovePage, onMovePage, onRotatePage, onKeepPage, pdfMaxPages,
   genericSheet = false, acceptGbgen2 = false, compact = false,
 }) => {
+  /** The GradeLoop step screens' words for a photo too small to read (E107, order 2140); the Assignment Maker path keeps its own. */
+  const ingestWording = compact ? { tooSmall: STEPS_WORDING.tooSmall } : {};
   const chooseRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const replaceRef = useRef<HTMLInputElement>(null);
@@ -158,7 +161,7 @@ const PageUploader: React.FC<PageUploaderProps> = ({
       await new Promise<void>((resolve) => setTimeout(resolve, 0));
       const name = renderedPageName(sourceName, rendered.pageNumber);
       // A rendered page is a PNG; a page that was one photograph is its own JPEG.
-      const result = await ingestPage(new File([rendered.image], name, { type: rendered.image.type || 'image/png' }));
+      const result = await ingestPage(new File([rendered.image], name, { type: rendered.image.type || 'image/png' }), ingestWording);
       if (!result.page) {
         failures.push({ sourceName: name, reason: result.reason ?? PDF_WORDING.damaged });
         return [];
@@ -200,7 +203,7 @@ const PageUploader: React.FC<PageUploaderProps> = ({
         continue;
       }
 
-      const result = await ingestPage(file);
+      const result = await ingestPage(file, ingestWording);
       if (!result.page) {
         failures.push({ sourceName: result.sourceName, reason: result.reason ?? 'Could not be processed.' });
         continue;
@@ -651,7 +654,10 @@ const PageUploader: React.FC<PageUploaderProps> = ({
                         {page.registration.status === 'pending'
                           ? 'Reading this page…'
                           : compact && page.registration.status === 'failed'
-                            ? COMPACT_WORDING.notReadable
+                            ? <>
+                                {COMPACT_WORDING.notReadable}
+                                <span className="block mt-0.5" data-not-readable-how>{COMPACT_WORDING.notReadableHow}</span>
+                              </>
                           : compact && page.registration.status === 'layout_mismatch'
                             ? COMPACT_WORDING.notTheAnswerPage
                           : page.registration.message

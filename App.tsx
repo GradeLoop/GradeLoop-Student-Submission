@@ -948,7 +948,8 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
   const handleRetakeGenericPage = async (pageId: string, file: File) => {
     setCropBusy(`page-${pageId}`);
     try {
-      const result = await ingestPage(file);
+      // A GradeLoop file's step 3 retake says the GradeLoop words for a photo too small (E107, order 2140).
+      const result = await ingestPage(file, gradeLoop ? { tooSmall: STEPS_WORDING.tooSmall } : {});
       if (!result.page) {
         setStatusMessage(result.reason ?? 'That photo could not be used. Try taking it again.');
         return;

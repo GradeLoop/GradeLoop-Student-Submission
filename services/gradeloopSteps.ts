@@ -178,6 +178,18 @@ export const STEPS_WORDING = {
   replace: 'Replace',
   /** E236, a page not read. "Retake" is the button of step 3 too. */
   notReadable: 'Not readable. Retake, remove or keep it.',
+  /**
+   * Always under `notReadable` (coordinator, 1 Jan 2027, 21:40, E107 item 2): the sentence already in
+   * the code, the second sentence of `GBGEN2_WORDING.noBox` (services/gbgen2Registration.ts).
+   */
+  notReadableHow: 'Retake the photo straight on, with the whole sheet in frame and good light.',
+  /**
+   * A photo too small to read (coordinator, 1 Jan 2027, 21:40, E107 item 1; CERTIFIER 2120: mail
+   * shrinks photos). GradeLoop files only: the Assignment Maker path keeps its words (freeze).
+   */
+  tooSmall: (w: number, h: number): string =>
+    `Too low resolution (${w}×${h}). Pages need at least 1500 px on the long side. `
+    + 'Use the original photo, not a copy sent by email or message, and check that your camera is not set to a small size.',
   keep: 'Keep it',
   more: 'More',
   keepMore: 'Keep it only if a new photo does not help. A person grades it; it is not sent to any AI.',

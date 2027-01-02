@@ -445,7 +445,16 @@ const canvasToBlob = (canvas: HTMLCanvasElement, quality: number): Promise<Blob>
  * the expected failures (unreadable file, page photographed too small), so the
  * caller can report per-file outcomes for a multi-file selection.
  */
-export const ingestPage = async (file: File): Promise<IngestResult> => {
+/**
+ * Words a path may give in place of this file's own (E107, order 2140). Left out, the Assignment
+ * Maker (Fall) words are used, byte for byte: the Fall path is frozen.
+ */
+export interface IngestWording {
+  /** The too-small refusal, given the upright width and height in pixels. */
+  tooSmall?: (w: number, h: number) => string;
+}
+
+export const ingestPage = async (file: File, wording: IngestWording = {}): Promise<IngestResult> => {
   const sourceName = file.name || 'page';
   const reject = (reason: string): IngestResult => ({ page: null, sourceName, reason });
 
@@ -477,9 +486,10 @@ export const ingestPage = async (file: File): Promise<IngestResult> => {
     // only thing worth rejecting is a photo with too few pixels to transcribe.
     const longEdge = Math.max(uprightW, uprightH);
     if (longEdge < PAGE_MIN_SOURCE_EDGE) {
-      return reject(
-        `Too low resolution (${uprightW}×${uprightH}). Pages need at least ${PAGE_MIN_SOURCE_EDGE} px ` +
-        `on the long side: move closer, or check your camera is not set to a small size.`
+      return reject(wording.tooSmall
+        ? wording.tooSmall(uprightW, uprightH)
+        : `Too low resolution (${uprightW}×${uprightH}). Pages need at least ${PAGE_MIN_SOURCE_EDGE} px ` +
+          `on the long side: move closer, or check your camera is not set to a small size.`
       );
     }
 

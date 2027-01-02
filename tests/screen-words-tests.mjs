@@ -51,6 +51,8 @@ const FILES = {
   selfCheck: src('services/selfCheck.ts'),
   flags: src('services/qualityFlags.ts'),
   problem: src('components/ProblemRenderer.tsx'),
+  gbgen2: src('services/gbgen2Registration.ts'),
+  ingest: src('imageIngest.ts'),
 };
 const has = (file, text) => FILES[file].includes(text);
 
@@ -96,6 +98,19 @@ const ROWS = [
     && has('app', 'heading={STEPS_WORDING.removeAsk(removeAsk.n)}')],
   ['E236, a page not read', 'Not readable. Retake, remove or keep it.', W.notReadable === 'Not readable. Retake, remove or keep it.'
     && has('uploader', 'notReadable: STEPS_WORDING.notReadable')],
+  // Coordinator 1 Jan 2027, 21:40 (order 2140, E107 item 2): the sentence already in the code, always under that line.
+  ['E236, a page not read', 'under it, always: Retake the photo straight on, with the whole sheet in frame and good light.',
+    W.notReadableHow === 'Retake the photo straight on, with the whole sheet in frame and good light.'
+    && has('gbgen2', `noBox: 'This page could not be lined up. ${W.notReadableHow}'`)
+    && has('uploader', 'notReadableHow: STEPS_WORDING.notReadableHow')
+    && has('uploader', "? <>\n                                {COMPACT_WORDING.notReadable}\n                                <span className=\"block mt-0.5\" data-not-readable-how>{COMPACT_WORDING.notReadableHow}</span>")],
+  // Coordinator 1 Jan 2027, 21:40 (order 2140, E107 item 1; CERTIFIER 2120): a photo too small, on a GradeLoop file.
+  ['Step 2, a photo too small', 'Too low resolution (1200×900). Pages need at least 1500 px on the long side. Use the original photo, not a copy sent by email or message, and check that your camera is not set to a small size.',
+    W.tooSmall(1200, 900) === 'Too low resolution (1200\u00d7900). Pages need at least 1500 px on the long side. Use the original photo, not a copy sent by email or message, and check that your camera is not set to a small size.'
+    && has('uploader', 'const ingestWording = compact ? { tooSmall: STEPS_WORDING.tooSmall } : {};')
+    && (FILES.uploader.match(/await ingestPage\([^;]*, ingestWording\);/g) ?? []).length === 2
+    && (FILES.uploader.match(/await ingestPage\(/g) ?? []).length === 2
+    && has('app', 'await ingestPage(file, gradeLoop ? { tooSmall: STEPS_WORDING.tooSmall } : {});')],
   ['E236, a page not read', 'Retake / Remove / Keep it', W.retake === 'Retake' && W.keep === 'Keep it' && has('uploader', 'keep: STEPS_WORDING.keep')],
   ['E236, a page not read', 'More: Keep it only if a new photo does not help. A person grades it; it is not sent to any AI.',
     W.more === 'More' && W.keepMore === 'Keep it only if a new photo does not help. A person grades it; it is not sent to any AI.'
@@ -282,6 +297,14 @@ check('draft gone: "Which question is on this page?" on its own', W.whichQuestio
 check('draft "Not readable. Retake or remove." only for a page of another sheet',
   (FILES.uploader.match(/Not readable\. Retake or remove\./g) ?? []).length === 1
     && has('uploader', "notTheAnswerPage: 'Not readable. Retake or remove.'"));
+
+// ---------- the Assignment Maker (Fall) path keeps its too-small words (freeze; order 2140) ----------
+check('Fall: the too-small refusal is byte for byte as before when no GradeLoop words are given',
+  has('ingest', "        : `Too low resolution (${uprightW}\u00d7${uprightH}). Pages need at least ${PAGE_MIN_SOURCE_EDGE} px ` +\n          `on the long side: move closer, or check your camera is not set to a small size.`")
+    && has('ingest', 'return reject(wording.tooSmall\n        ? wording.tooSmall(uprightW, uprightH)\n')
+    && (FILES.app.match(/await ingestPage\(file\);/g) ?? []).length === 2);
+check('Fall: the Assignment Maker screens give no GradeLoop words (no compact on their uploader)',
+  !/<PageUploader[^>]*\bcompact\b/.test(FILES.app));
 
 // ---------- finding 17: no em-dash in a student's words ----------
 console.log('\n  no em-dash in a string a student is shown (review finding 17)\n');

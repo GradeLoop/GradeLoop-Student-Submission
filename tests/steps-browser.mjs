@@ -420,8 +420,19 @@ try {
     const { page, tap, pick } = ctx;
     const out = await handwritten(two, 2, (n) => (n === 1 ? 'q00' : 'group:g1'))(ctx);
     const panel = page.locator('[data-step-panel="2"]');
+    // E107, order 2140 item 1: a photo too small to read (an invented 200 x 120 PNG). Not counted as actions.
+    await panel.locator('input[type="file"][multiple]').setInputFiles(pngFile);
+    await panel.locator('[role="alert"]').waitFor({ timeout: 60000 });
+    out.tooSmallText = (await panel.locator('[role="alert"] li').first().innerText()).trim();
     await pick(panel.locator('input[type="file"][multiple]'), unreadFile);
     await panel.locator('[data-keep-page]').waitFor({ timeout: 120000 });
+    // E107, order 2140 item 2: under "Not readable. Retake, remove or keep it." the retake sentence, always.
+    const how = panel.locator('[data-not-readable-how]');
+    out.howCount = await how.count();
+    out.unreadBox = out.howCount ? await how.first().evaluate(el => ({
+      box: (el.parentElement?.innerText ?? '').trim(), how: (el.textContent ?? '').trim(),
+      first: (el.parentElement?.firstChild?.textContent ?? '').trim(), last: el === el.parentElement?.lastElementChild,
+    })) : null;
     await tap(panel.locator('[data-keep-page]'));
     await page.waitForFunction(() => Number(document.querySelector('[data-page-count]')?.getAttribute('data-page-count')) === 3, null, { timeout: 60000 });
     const lab = panel.locator('[data-page-labeller]');
@@ -445,6 +456,14 @@ try {
   });
   report.F = F;
   common('F', F);
+  check('F: a photo too small says the GradeLoop words (E107, order 2140 item 1)',
+    F.tooSmallText === 'invented_plot.png: Too low resolution (200\u00d7120). Pages need at least 1500 px on the long side. '
+      + 'Use the original photo, not a copy sent by email or message, and check that your camera is not set to a small size.', F.tooSmallText);
+  check('F: under "Not readable. Retake, remove or keep it." the retake sentence (E107, order 2140 item 2)',
+    F.howCount === 1 && F.unreadBox?.first === 'Not readable. Retake, remove or keep it.'
+      && F.unreadBox.how === 'Retake the photo straight on, with the whole sheet in frame and good light.' && F.unreadBox.last
+      && F.unreadBox.box === 'Not readable. Retake, remove or keep it.\nRetake the photo straight on, with the whole sheet in frame and good light.',
+    JSON.stringify(F.unreadBox));
   check('F: the kept page was counted before it was removed', F.keptCount === 3, `${F.keptCount}`);
   check('F: "Remove page 3?" is asked in the page', F.askHeading === 'Remove page 3?', F.askHeading);
   check('F: Cancel keeps the page', F.afterCancel > 0);
