@@ -68,6 +68,7 @@ const FILES = [
   'tests/no-claim-words-tests.mjs',
   'tests/screen-words-tests.mjs',
   'tests/publish-workflow-tests.mjs',
+  'tests/encoding-named-tests.mjs',
 ];
 
 const DEFAULT_LIMIT_S = 300;
@@ -91,9 +92,13 @@ const runOne = (file) => new Promise((resolve) => {
   // detached: the file gets its own process group, so a timeout stops its
   // children too (an esbuild service or a browser), not only the node process.
   const child = spawn(process.execPath, [file], { stdio: ['ignore', 'pipe', 'pipe'], detached: true });
-  const take = (stream, out) => stream.on('data', (buf) => {
-    out.write(buf);
-    const lines = buf.toString().split('\n').map((l) => l.trim()).filter(Boolean);
+  // E239: the file's output is text; decode it as UTF-8 here, so a character split
+  // across two chunks is not cut in half.
+  child.stdout.setEncoding('utf8');
+  child.stderr.setEncoding('utf8');
+  const take = (stream, out) => stream.on('data', (text) => {
+    out.write(text);
+    const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
     if (lines.length) last = lines[lines.length - 1];
   });
   take(child.stdout, process.stdout);

@@ -54,7 +54,7 @@ try {
 
   const fontBytes = {};
   for (const [name, sha] of Object.entries(EXPECTED.fonts)) {
-    const b = readFileSync(join(REPO, 'vendor', 'fonts', name));
+    const b = readFileSync(join(REPO, 'vendor', 'fonts', name)); // E239 bytes: a font file, hashed
     fontBytes[name] = b;
     check(`vendor/fonts/${name} is the recorded file`, createHash('sha256').update(b).digest('hex') === sha);
   }
@@ -114,7 +114,7 @@ try {
 
   const committed = join(REPO, 'public', 'answer-page', p.GBGEN2_PDF_NAME);
   let onDisk = '';
-  try { onDisk = createHash('sha256').update(readFileSync(committed)).digest('hex'); } catch { /* missing */ }
+  try { onDisk = createHash('sha256').update(readFileSync(committed)).digest('hex'); } catch { /* missing */ } // E239 bytes: the PDF, hashed
   check('the committed PDF is the recorded page', onDisk === EXPECTED.sha256, onDisk || 'missing');
 } finally {
   rmSync(work, { recursive: true, force: true });

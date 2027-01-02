@@ -148,7 +148,7 @@ const resampleTo = (img, w, h) => {
 };
 
 const decodeAny = (path) => {
-  const buf = readFileSync(path);
+  const buf = readFileSync(path); // E239 bytes: a PNG or JPEG
   if (extname(path).toLowerCase() === '.png') {
     const png = PNG.sync.read(buf);
     return { img: { data: new Uint8ClampedArray(png.data), width: png.width, height: png.height }, buf };

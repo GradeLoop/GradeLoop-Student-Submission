@@ -174,9 +174,9 @@ await check('the app\'s own reading of the file finds it complete', async () => 
   const bytes = await built.zip.generateAsync({ type: 'uint8array', ...pkg.SUBMISSION_ZIP_OPTIONS });
   same(await self.checkBuiltSuitcase(bytes, false), { ok: true, pages: null, problems: [] }, 'self check');
 });
-const golden = await JSZip.loadAsync(readFileSync(GOLDEN_BSZ_PATH));
+const golden = await JSZip.loadAsync(readFileSync(GOLDEN_BSZ_PATH)); // E239 bytes: the archive
 await check('photographs are counted in the file itself: one missing, one extra or a wrong count is found', async () => {
-  const zip = await JSZip.loadAsync(readFileSync(GOLDEN_BSZ_PATH));
+  const zip = await JSZip.loadAsync(readFileSync(GOLDEN_BSZ_PATH)); // E239 bytes: the archive
   const want = gl.imagesExpected(assignment, answers());
   same(want, { q00: 0, q01: 0, q02: 2, q03: 1, q04: 0, q05: 0 }, 'expected');
   const bytes = () => zip.generateAsync({ type: 'uint8array' });
@@ -229,7 +229,7 @@ await check('an Assignment Maker file\'s list still names its archive entries on
 });
 await check('the app\'s own reading finds a typed answer that was changed, added or taken out', async () => {
   const after = async (change) => {
-    const zip = await JSZip.loadAsync(readFileSync(GOLDEN_BSZ_PATH));
+    const zip = await JSZip.loadAsync(readFileSync(GOLDEN_BSZ_PATH)); // E239 bytes: the archive
     const name = `${built.baseName}.json`;
     const p = JSON.parse(await zip.file(name).async('string'));
     change(p);

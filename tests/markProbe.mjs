@@ -23,7 +23,7 @@ const only = process.argv.slice(2);
 const writePng = (name, img) => {
   const png = new PNG({ width: img.width, height: img.height });
   png.data = Buffer.from(img.data.buffer.slice(0));
-  writeFileSync(join(OUT, name), PNG.sync.write(png));
+  writeFileSync(join(OUT, name), PNG.sync.write(png)); // E239 bytes: a PNG
 };
 
 const rgbaFromGray = (g) => {

@@ -311,7 +311,7 @@ export const GENERIC_PNG = join(HERE, 'fixtures', 'GradeBridge_answer_page_GBGEN
 let genericPage = null;
 const loadGenericPage = () => {
   if (!genericPage) {
-    const png = PNG.sync.read(readFileSync(GENERIC_PNG));
+    const png = PNG.sync.read(readFileSync(GENERIC_PNG)); // E239 bytes: a PNG
     if (png.width !== SHEET_W || png.height !== SHEET_H) {
       throw new Error(`${GENERIC_PNG} is ${png.width}x${png.height}, not the 300 dpi Letter page`);
     }
@@ -548,14 +548,14 @@ export const writeCaptures = async () => {
     const name = recipe.name + '.jpg';
     const bytes = cap.bytes ?? jpeg.encode(
       { data: Buffer.from(cap.image.data.buffer.slice(0)), width: cap.width, height: cap.height }, 90).data;
-    writeFileSync(join(SYNTHETIC_DIR, name), bytes);
+    writeFileSync(join(SYNTHETIC_DIR, name), bytes); // E239 bytes: a JPEG
     manifest.captures.push({
       file: name, pageK: k, width: cap.width, height: cap.height,
       truthMarks: cap.truthMarks.map(p => [p.x, p.y]),
     });
   }
-  writeFileSync(join(SYNTHETIC_DIR, 'manifest.json'), JSON.stringify(manifest, null, 2));
-  writeFileSync(join(CAPTURE_DIR, 'layout_fixture.csv'), map.csv);
+  writeFileSync(join(SYNTHETIC_DIR, 'manifest.json'), JSON.stringify(manifest, null, 2), 'utf8');
+  writeFileSync(join(CAPTURE_DIR, 'layout_fixture.csv'), map.csv, 'utf8');
   return { map, manifest };
 };
 
@@ -574,7 +574,7 @@ export const ensureCaptures = async () => {
 
 /** Decodes a capture file to the { data, width, height } the app's services take. */
 export const readCapture = (path) => {
-  const buf = readFileSync(path);
+  const buf = readFileSync(path); // E239 bytes: a PNG or JPEG
   if (extname(path).toLowerCase() === '.png') {
     const png = PNG.sync.read(buf);
     return { data: new Uint8ClampedArray(png.data), width: png.width, height: png.height };

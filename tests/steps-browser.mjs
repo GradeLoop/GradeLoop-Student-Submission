@@ -67,7 +67,7 @@ if (!dist) {
   await build({ root: REPO, logLevel: 'silent', build: { outDir: dist, emptyOutDir: true } });
 }
 const PORT = 4400 + Math.floor(Math.random() * 400);
-server = spawn(process.execPath, [join(REPO, 'node_modules/vite/bin/vite.js'), 'preview', '--outDir', dist, '--port', String(PORT), '--strictPort'],
+server = spawn(process.execPath, [join(REPO, 'node_modules/vite/bin/vite.js'), 'preview', '--outDir', dist, '--port', String(PORT), '--strictPort'], // E239 bytes: the server's output is not read
   { cwd: REPO, stdio: ['ignore', 'pipe', 'pipe'] });
 const BASE = `http://localhost:${PORT}/GradeLoop-Student-Submission/`;
 for (let i = 0; i < 100; i++) {
@@ -76,7 +76,7 @@ for (let i = 0; i < 100; i++) {
 }
 
 // ---------- the test files ----------
-const blank = readFileSync(join(REPO, 'public/answer-page/GradeLoop_answer_page_GBGEN2.pdf'));
+const blank = readFileSync(join(REPO, 'public/answer-page/GradeLoop_answer_page_GBGEN2.pdf')); // E239 bytes: the PDF
 const makePdf = async (name, pages) => {
   const out = await PDFDocument.create();
   const src = await PDFDocument.load(blank);
@@ -88,12 +88,12 @@ const makePdf = async (name, pages) => {
     lines.forEach((l, i) => page.drawText(l, { x: 20 * 72 / 25.4, y: 792 - (60 + 10 * i) * 72 / 25.4, size: 16, font }));
   }
   const file = join(TMP, name);
-  writeFileSync(file, await out.save());
+  writeFileSync(file, await out.save()); // E239 bytes: a PDF
   return file;
 };
 const photoTest = JSON.parse(readFileSync(join(REPO, 'tests/fixtures/gbgen2_photo_test.json'), 'utf8'));
 const unitOf = (id, name, max) => ({ ...photoTest.problems[0].subsections[0], id, name, max_pages: max, page_group: undefined });
-const writeJson = (name, obj) => { const f = join(TMP, name); writeFileSync(f, JSON.stringify(obj)); return f; };
+const writeJson = (name, obj) => { const f = join(TMP, name); writeFileSync(f, JSON.stringify(obj), 'utf8'); return f; };
 const twenty = writeJson('twenty.json', { ...photoTest, id: `${photoTest.id}-twenty`, title: 'Twenty questions (test)',
   problems: Array.from({ length: 20 }, (_, i) => ({ id: `p${i + 1}`, name: `Problem ${i + 1}`, description: 'Invented.',
     subsections: [JSON.parse(JSON.stringify(unitOf(`q${String(i + 1).padStart(2, '0')}`, String(i + 1), 2)))] })) });
@@ -107,7 +107,7 @@ const { PNG } = await import('pngjs');
 const png = new PNG({ width: 200, height: 120 });
 for (let i = 0; i < png.data.length; i += 4) { png.data[i] = 30; png.data[i + 1] = (i / 4) % 200; png.data[i + 2] = 200; png.data[i + 3] = 255; }
 const pngFile = join(TMP, 'invented_plot.png');
-writeFileSync(pngFile, PNG.sync.write(png));
+writeFileSync(pngFile, PNG.sync.write(png)); // E239 bytes: a PNG
 // A photo the app cannot read: a page-sized grey sheet with invented strokes and no corner marks.
 const unread = new PNG({ width: 1700, height: 2200 });
 for (let y = 0; y < 2200; y++) for (let x = 0; x < 1700; x++) {
@@ -117,7 +117,7 @@ for (let y = 0; y < 2200; y++) for (let x = 0; x < 1700; x++) {
   unread.data[i] = v; unread.data[i + 1] = v; unread.data[i + 2] = v; unread.data[i + 3] = 255;
 }
 const unreadFile = join(TMP, 'invented_unreadable_page.png');
-writeFileSync(unreadFile, PNG.sync.write(unread));
+writeFileSync(unreadFile, PNG.sync.write(unread)); // E239 bytes: a PNG
 
 // ---------- the app's own reading of a file ----------
 const sc = await loadModule('services/selfCheck.ts', 'steps_sc.mjs');
@@ -251,7 +251,7 @@ const run = async (label, assignmentFile, drive, opts = {}) => {
   const doneMore = await page.locator('[data-self-check]').innerText();
   const fileName = download.suggestedFilename();
   await tap(page.locator('[data-self-check] button', { hasText: 'Close' }));
-  const bytes = readFileSync(bsz);
+  const bytes = readFileSync(bsz); // E239 bytes: the archive
   const checked = await sc.checkBuiltSuitcase(bytes, out.generic);
   const zip = await JSZip.loadAsync(bytes);
   const payload = JSON.parse(await zip.file(Object.keys(zip.files).find(n => !n.includes('/') && n.endsWith('.json'))).async('string'));
@@ -486,7 +486,7 @@ function common(l, r) {
 
 const rep = arg('--report');
 if (rep) writeFileSync(rep, JSON.stringify(Object.fromEntries(Object.entries(report).map(([k, v]) =>
-  [k, { actions: v.actions, stepWords: v.stepWords, doneWords: v.doneWords, heading: v.heading, countLine: v.countLine, checked: v.checked }])), null, 2));
+  [k, { actions: v.actions, stepWords: v.stepWords, doneWords: v.doneWords, heading: v.heading, countLine: v.countLine, checked: v.checked }])), null, 2), 'utf8');
 
 console.log('\nGradeLoop step screens, driven in Chrome at a phone\'s size\n');
 console.log(results.join('\n'));

@@ -85,12 +85,12 @@ let failed = 0;
 const fail = (msg) => { console.error(`  FAIL  ${msg}`); failed++; };
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: REPO, maxBuffer: 64 << 20 })
-  .toString('utf8').split('\0').filter(Boolean);
+const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: REPO, encoding: 'utf8', maxBuffer: 64 << 20 })
+  .split('\0').filter(Boolean);
 
 const contents = new Map();
 for (const path of tracked) {
-  try { contents.set(path, readFileSync(resolve(REPO, path))); } catch { /* gone */ }
+  try { contents.set(path, readFileSync(resolve(REPO, path))); } catch { /* gone */ } // E239 bytes: every tracked file is searched as bytes, images too
 }
 
 console.log(`\nno local traces — ${tracked.length} tracked files\n`);

@@ -32,7 +32,7 @@ const writeMask = (name, ink, w, h, grey) => {
       png.data[i] = png.data[i + 1] = png.data[i + 2] = v; png.data[i + 3] = 255;
     }
   }
-  writeFileSync(join(OUT, name), PNG.sync.write(png));
+  writeFileSync(join(OUT, name), PNG.sync.write(png)); // E239 bytes: a PNG
 };
 
 for (const c of listRealCaptures()) {

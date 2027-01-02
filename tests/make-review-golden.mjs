@@ -42,5 +42,5 @@ const { renderReview, cleanup } = await buildReviewHarness();
 const noTitles = renderReview({ parts, crops, cropUrls, pages });
 const withTitles = renderReview({ parts, problems, crops, cropUrls, pages });
 cleanup();
-writeFileSync(REVIEW_GOLDEN_PATH, JSON.stringify({ builtAt: head, noTitles, withTitles }, null, 1) + '\n');
+writeFileSync(REVIEW_GOLDEN_PATH, JSON.stringify({ builtAt: head, noTitles, withTitles }, null, 1) + '\n', 'utf8');
 console.log(`wrote ${REVIEW_GOLDEN_PATH} at ${head}: without titles ${noTitles.length} chars, with ${withTitles.length}`);

@@ -28,14 +28,14 @@ try {
   if (process.argv.includes('--id')) {
     console.log(await page.gbgen2LayoutId());
   } else {
-    const font = (f) => readFileSync(join(REPO, 'vendor', 'fonts', f)).toString('base64');
+    const font = (f) => readFileSync(join(REPO, 'vendor', 'fonts', f)).toString('base64'); // E239 bytes: a font file, read as bytes for base64
     const fonts = { regular: font(page.GBGEN2_FONT_FILES.regular), bold: font(page.GBGEN2_FONT_FILES.bold) };
     const { pdf, layoutId, textBoxes } = await page.generateGbgen2(fonts);
     const bytes = Buffer.from(pdf);
     const dir = join(REPO, 'public', 'answer-page');
     mkdirSync(dir, { recursive: true });
     const path = join(dir, page.GBGEN2_PDF_NAME);
-    writeFileSync(path, bytes);
+    writeFileSync(path, bytes); // E239 bytes: the PDF
     console.log(`wrote ${path}`);
     console.log(`bytes ${bytes.length}`);
     console.log(`sha256 ${createHash('sha256').update(bytes).digest('hex')}`);

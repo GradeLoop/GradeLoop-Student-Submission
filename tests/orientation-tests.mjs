@@ -56,7 +56,7 @@ const assertEqual = (actual, expected, msg) => {
 // test never calls it, so it is aliased to a stub.
 const outDir = mkdtempSync(join(tmpdir(), 'gb-orient-test-'));
 const stub = join(outDir, 'heic-to-stub.mjs');
-writeFileSync(stub, 'export const heicTo = async () => { throw new Error("heic-to stub"); };\n');
+writeFileSync(stub, 'export const heicTo = async () => { throw new Error("heic-to stub"); };\n', 'utf8');
 const outFile = join(outDir, 'imageIngest.mjs');
 await build({
   entryPoints: [join(REPO, 'imageIngest.ts')],

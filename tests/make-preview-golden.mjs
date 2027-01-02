@@ -24,6 +24,6 @@ import { PREVIEW_GOLDEN_PATH, buildPreviewHarness, electronicRenders } from './p
 const { renderPreview, cleanup } = await buildPreviewHarness();
 const renders = electronicRenders(renderPreview);
 cleanup();
-writeFileSync(PREVIEW_GOLDEN_PATH, JSON.stringify({ builtAt: 'c89fe36', renders }, null, 1) + '\n');
+writeFileSync(PREVIEW_GOLDEN_PATH, JSON.stringify({ builtAt: 'c89fe36', renders }, null, 1) + '\n', 'utf8');
 console.log(`wrote ${PREVIEW_GOLDEN_PATH}`);
 for (const [k, v] of Object.entries(renders)) console.log(`  ${k}: ${v.length} characters`);

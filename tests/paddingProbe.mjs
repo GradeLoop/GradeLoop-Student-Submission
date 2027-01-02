@@ -197,7 +197,7 @@ for (const [tag, mask] of [['as shipped     ', shipped], ['no padding     ', wit
     put(2, xx, yy, withoutPadding[i] ? 0 : 255);
   }
   const file = join(OUT, `${name}_${want}_padding.png`);
-  writeFileSync(file, PNG.sync.write(png));
+  writeFileSync(file, PNG.sync.write(png)); // E239 bytes: a PNG
   console.log(`\n  wrote ${file}`);
   console.log('    grey  |  ink as shipped  |  ink with the padding out of the mean');
 }

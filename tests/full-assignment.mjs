@@ -114,7 +114,7 @@ if (!existsSync(PAGE_DIR)) {
 
 const assignmentZip = new JSZip();
 for (const name of readdirSync(EXPORT_DIR)) {
-  assignmentZip.file(name, readFileSync(join(EXPORT_DIR, name)));
+  assignmentZip.file(name, readFileSync(join(EXPORT_DIR, name))); // E239 bytes: files copied into a zip as they are
 }
 // `loadAssignmentBundle` takes a File; it only ever calls `arrayBuffer()`.
 const zipBytesIn = await assignmentZip.generateAsync({ type: 'uint8array' });
@@ -312,7 +312,7 @@ check('the archive is named for the assignment and the time, not a person',
 
 mkdirSync(OUT_DIR, { recursive: true });
 const zipPath = join(OUT_DIR, `${built.baseName}.zip`);
-writeFileSync(zipPath, zipBytes);
+writeFileSync(zipPath, zipBytes); // E239 bytes: the zip
 
 // =====================================================
 // 4. The numbers

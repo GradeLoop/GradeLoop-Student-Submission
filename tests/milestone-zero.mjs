@@ -125,7 +125,7 @@ if (!existsSync(EXPORT_DIR)) fatal(`MILESTONE_EXPORT does not exist: ${EXPORT_DI
 
 const assignmentZip = new JSZip();
 for (const name of readdirSync(EXPORT_DIR)) {
-  assignmentZip.file(name, readFileSync(join(EXPORT_DIR, name)));
+  assignmentZip.file(name, readFileSync(join(EXPORT_DIR, name))); // E239 bytes: files copied into a zip as they are
 }
 const assignmentZipBytes = await assignmentZip.generateAsync({ type: 'uint8array' });
 
@@ -381,11 +381,11 @@ for (const stale of readdirSync(OUT_DIR).filter(n => n.endsWith('.zip'))) {
   rmSync(join(OUT_DIR, stale), { force: true });
 }
 const zipPath = join(OUT_DIR, `${built.baseName}.zip`);
-writeFileSync(zipPath, zipBytes);
+writeFileSync(zipPath, zipBytes); // E239 bytes: the zip
 check('the .zip exists on disk', existsSync(zipPath) && statSync(zipPath).size > 0,
   `${statSync(zipPath).size} bytes`);
 
-const reopened = await JSZip.loadAsync(readFileSync(zipPath));
+const reopened = await JSZip.loadAsync(readFileSync(zipPath)); // E239 bytes: the zip
 const manifest = [];
 const unzipDir = join(OUT_DIR, 'unzipped');
 for (const name of Object.keys(reopened.files).sort()) {
@@ -395,7 +395,7 @@ for (const name of Object.keys(reopened.files).sort()) {
   manifest.push({ name, bytes: content.length });
   const dest = join(unzipDir, name);
   mkdirSync(dirname(dest), { recursive: true });
-  writeFileSync(dest, content);
+  writeFileSync(dest, content); // E239 bytes: an archive entry written as it is
 }
 check('the archive reopens', manifest.length > 0, `${manifest.length} entries`);
 
@@ -610,7 +610,7 @@ writeFileSync(join(OUT_DIR, 'README.txt'),
     '',
     'Manifest:',
     ...manifest.map(m => `  ${String(m.bytes).padStart(9)}  ${m.name}`),
-  ].join('\n'));
+  ].join('\n'), 'utf8');
 
 // Copy the crops to the top of the output folder so they are one click away.
 const cropsOut = join(OUT_DIR, 'crops_for_inspection');

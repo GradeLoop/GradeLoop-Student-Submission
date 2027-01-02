@@ -33,6 +33,6 @@ for (const [pageId, partId] of OLD_FLOW_LABELS) {
 }
 const { entries, serialised, files } = await buildGeneric(P, genericAssignment(), pages, crops, blobs);
 writeFileSync(GENERIC_GOLDEN_PATH,
-  JSON.stringify({ builtAt: '0b82d9b', entries, serialised, files }, null, 1) + '\n');
+  JSON.stringify({ builtAt: '0b82d9b', entries, serialised, files }, null, 1) + '\n', 'utf8');
 console.log(`wrote ${GENERIC_GOLDEN_PATH}`);
 console.log(`  ${entries.length} entries: ${entries.join(', ')}`);

@@ -53,13 +53,13 @@ const GENERIC_OK = join(work, 'generic_ok.json');
 const GENERIC_NO_MAP = join(work, 'generic_no_map.json');
 const PRINTED_NO_MAP = join(work, 'printed_no_map.json');
 const fixture = readFileSync(join(HERE, 'fixtures', 'generic_sheet_sample.json'), 'utf8').trim();
-writeFileSync(GENERIC_OK, fixture);
+writeFileSync(GENERIC_OK, fixture, 'utf8');
 const { layoutCsv, layoutCsvName, ...genericNoMap } = await cryptoSvc.decryptJson(fixture);
-writeFileSync(GENERIC_NO_MAP, JSON.stringify(genericNoMap));
+writeFileSync(GENERIC_NO_MAP, JSON.stringify(genericNoMap), 'utf8');
 writeFileSync(PRINTED_NO_MAP, JSON.stringify({
   id: 'ENG17HOM496F', courseCode: 'ENG17', title: 'Homework 1', inputMode: 'handwritten', preamble: '',
   problems: [{ id: 'p1', name: 'P1', description: '', subsections: [] }], createdAt: 0, updatedAt: 0,
-}));
+}), 'utf8');
 
 // ---- a small CDP client ----
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
@@ -164,7 +164,7 @@ try {
         if (SHOTS && appeared) {
           const { data } = await b.send('Page.captureScreenshot', { format: 'png' });
           const name = `${vp.width}px_${label.replace(/[^a-z]+/gi, '_').replace(/_+$/, '')}.png`;
-          writeFileSync(join(SHOTS, name), Buffer.from(data, 'base64'));
+          writeFileSync(join(SHOTS, name), Buffer.from(data, 'base64')); // E239 bytes: a PNG
           report[where].screenshot = name;
         }
         check(`${where}: started scrolled down (${scrolled} px), so the scroll-into-view is what is tested`, scrolled > 0);

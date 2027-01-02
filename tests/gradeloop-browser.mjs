@@ -44,7 +44,7 @@ const work = mkdtempSync(join(tmpdir(), 'gb-gradeloop-browser-'));
 const downloads = join(work, 'downloads');
 mkdirSync(downloads);
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
-const put = (name, data) => { const p = join(work, name); writeFileSync(p, data); return p; };
+const put = (name, data) => { const p = join(work, name); writeFileSync(p, data, 'utf8'); return p; }; // text and bytes alike: Node applies 'utf8' to a string and ignores it for a Buffer
 const PACKAGE = put('homework.json', JSON.stringify(packageFile()));
 const PACKAGE_COPY = put('homework (1).json', JSON.stringify(packageFile()));
 /** The case of the walk of 26 December 2026: four parts, the second asking for 50 words. */
@@ -155,7 +155,7 @@ const openBrowser = async (port) => {
   const shot = async (name) => {
     if (!SHOTS) return;
     const { data } = await send('Page.captureScreenshot', { format: 'png' });
-    writeFileSync(join(SHOTS, `${name}.png`), Buffer.from(data, 'base64'));
+    writeFileSync(join(SHOTS, `${name}.png`), Buffer.from(data, 'base64')); // E239 bytes: a PNG
   };
   return { send, evaluate, until, waitFor, setFiles, inputs, close, open, shot, dialogs };
 };
@@ -218,7 +218,7 @@ const download = async (b, ms = 45000, course = 'TEST6') => {
   // Most checks leave answers empty: "Download anyway" answers the list of them.
   return newFile(seen, ms, course, () => b.evaluate(`${LIST}?.querySelector('button:last-of-type').click()`));
 };
-const openArchive = (name) => JSZip.loadAsync(readFileSync(join(downloads, name)));
+const openArchive = (name) => JSZip.loadAsync(readFileSync(join(downloads, name))); // E239 bytes: the downloaded archive
 /** The colour in a corner of a JPEG entry, where the plot has nothing drawn. */
 const cornerOf = async (bytes) => {
   const img = await loadImage(bytes);
@@ -243,7 +243,7 @@ try {
   const stored = await b.evaluate(`(localStorage.getItem('gradebridge_submission') ?? '').length`);
   check('fault 1: three photographs are added and all three are in the autosave', three && kept === 3,
     `on screen: ${three ? 3 : 'fewer'}, autosaved: ${kept}`);
-  console.log(`          (${PHOTOS.map(p => (readFileSync(p).length / 1e6).toFixed(1)).join(', ')} MB picked; ${(stored / 1e6).toFixed(2)} million characters stored)`);
+  console.log(`          (${PHOTOS.map(p => (readFileSync(p).length / 1e6).toFixed(1)).join(', ')} MB picked; ${(stored / 1e6).toFixed(2)} million characters stored)`); // E239 bytes: only the size is used
   await b.open();
   check('fault 1: after a reload the answer and the photographs are still there',
     await b.until(shown(3), 5000) && await typed(b, 0) === 'typed before the photographs', String(await typed(b, 0)));
@@ -298,7 +298,7 @@ try {
     const count = await b.evaluate(`Object.values((${STATE}).submissionData ?? {}).reduce((n, a) => n + (a.imageAnswers?.length ?? 0), 0)`);
     const sizes = await b.evaluate(`({ stored: (localStorage.getItem('gradebridge_submission') ?? '').length,
       images: [...document.querySelectorAll('img[alt^="Uploaded"]')].map(i => i.src.length), failed: /Auto-save failed/.test(document.body.innerText) })`);
-    console.log(`          (package ${(readFileSync(LARGEST).length / 1e6).toFixed(2)} MB; photographs ${TWELVE.slice(0, 8).map(p => (readFileSync(p).length / 1e6).toFixed(1)).join(', ')} MB, kept as ${(sizes.images.reduce((n, v) => n + v, 0) / 1e6).toFixed(2)} million characters; ${(sizes.stored / 1e6).toFixed(2)} million stored; autosave message: ${sizes.failed})`);
+    console.log(`          (package ${(readFileSync(LARGEST).length / 1e6).toFixed(2)} MB; photographs ${TWELVE.slice(0, 8).map(p => (readFileSync(p).length / 1e6).toFixed(1)).join(', ')} MB, kept as ${(sizes.images.reduce((n, v) => n + v, 0) / 1e6).toFixed(2)} million characters; ${(sizes.stored / 1e6).toFixed(2)} million stored; autosave message: ${sizes.failed})`); // E239 bytes: only the sizes are used
     check('8 photographs and a 1 MB package are all in the autosave', all && count === 8, `on screen: ${all ? 8 : 'fewer'}, autosaved: ${count}`);
     await b.open();
     check('and survive a reload, with the typed answer', await b.until(shown(8), 8000) && await typed(b, 0) === 'typed first');

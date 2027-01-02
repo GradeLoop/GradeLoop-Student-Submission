@@ -41,7 +41,7 @@ export const heicTo = async (args) => {
   if (globalThis.__libheif.fail) throw new Error('libheif could not read it');
   return new Blob(['from-libheif'], { type: args.type });
 };
-`);
+`, 'utf8');
 const outFile = join(outDir, 'imageIngest.mjs');
 await build({
   entryPoints: [join(REPO, 'imageIngest.ts')], outfile: outFile,

@@ -127,7 +127,7 @@ check('the payload entry shares the archive stem',
     const close = spec.indexOf('\n```', open + 8);
     const inSpec = spec.slice(open + 8, close);
     if (process.argv.includes('--write-shared-page-example')) {
-      writeFileSync(join(REPO, SPEC), spec.slice(0, open + 8) + generated + spec.slice(close));
+      writeFileSync(join(REPO, SPEC), spec.slice(0, open + 8) + generated + spec.slice(close), 'utf8');
       console.log(`  wrote §11.8's example into ${SPEC} from the builder\n`);
     } else {
       check('§11.8\'s example is exactly what the builder writes for one page carrying 5(a) to 5(d)',

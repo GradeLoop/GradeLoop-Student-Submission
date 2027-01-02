@@ -56,8 +56,8 @@ const PROCESS_RECORD = [
 // is a working file and must not trip this; a committed one must always trip
 // it, whether it is ignored or not — `git add -f` beats `.gitignore` and this
 // is the thing that catches that.
-const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: REPO, maxBuffer: 64 << 20 })
-  .toString('utf8').split('\0').filter(Boolean);
+const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: REPO, encoding: 'utf8', maxBuffer: 64 << 20 })
+  .split('\0').filter(Boolean);
 
 const offenders = tracked.filter(
   (path) => PROCESS_RECORD.some((re) => re.test(basename(path))));

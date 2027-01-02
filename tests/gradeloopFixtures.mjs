@@ -65,6 +65,6 @@ if (process.argv.includes('--write-golden')) {
   // One fixed time on every entry, so the file is the same whenever it is written.
   for (const name of built.entries) built.zip.file(name).date = new Date(NOW);
   const bytes = await built.zip.generateAsync({ type: 'nodebuffer', ...pkg.SUBMISSION_ZIP_OPTIONS });
-  writeFileSync(GOLDEN_BSZ_PATH, bytes);
+  writeFileSync(GOLDEN_BSZ_PATH, bytes); // E239 bytes: the archive
   console.log(`wrote ${GOLDEN_BSZ_PATH}: ${built.baseName}.bsz, ${bytes.length} bytes, ${built.entries.join(', ')}`);
 }

@@ -93,7 +93,7 @@ for (const [label, sources] of [['handwritten', handwritten], ['electronic', ele
   const built = await pkg.buildSubmissionPackage(sources, assets);
   const bytes = await built.zip.generateAsync({ type: 'nodebuffer', ...pkg.SUBMISSION_ZIP_OPTIONS });
   const path = join(OUT, `${built.baseName}.zip`);
-  writeFileSync(path, bytes);
+  writeFileSync(path, bytes); // E239 bytes: the zip
   out.archives.push({ label, path, entries: built.entries, payload: built.submissionJson });
 }
 process.stdout.write(JSON.stringify(out, null, 2));

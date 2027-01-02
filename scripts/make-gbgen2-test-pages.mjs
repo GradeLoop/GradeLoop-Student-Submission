@@ -69,7 +69,7 @@ const SOURCES = [
 const map = await lay.parseLayoutCsv(readFileSync(join(SRC_DIR, 'source_layout_95438EDF.csv'), 'utf8'), 'source_layout_95438EDF.csv');
 if (map.computedLayoutId !== SOURCE_LAYOUT_ID) throw new Error(`the fall map hashes to ${map.computedLayoutId}, not ${SOURCE_LAYOUT_ID}`);
 
-const font = (f) => readFileSync(join(REPO, 'vendor', 'fonts', f)).toString('base64');
+const font = (f) => readFileSync(join(REPO, 'vendor', 'fonts', f)).toString('base64'); // E239 bytes: a font file, read as bytes for base64
 const doc = new jsPDF({ unit: 'mm', format: [215.9, 279.4], orientation: 'portrait' });
 doc.setCreationDate(PDF_DATE);
 doc.setFileId(PDF_FILE_ID);
@@ -141,9 +141,9 @@ for (const [label, rel] of SOURCES) {
 }
 
 const bytes = Buffer.from(doc.output('arraybuffer'));
-writeFileSync(join(OUT_DIR, PDF_NAME), bytes);
+writeFileSync(join(OUT_DIR, PDF_NAME), bytes); // E239 bytes: the PDF
 const csv = manifest.map(row => row.map(v => /[",]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v).join(',')).join('\n') + '\n';
-writeFileSync(join(OUT_DIR, 'MANIFEST.csv'), csv);
+writeFileSync(join(OUT_DIR, 'MANIFEST.csv'), csv, 'utf8');
 console.log(`pages ${pageNo} of ${SOURCES.length}`);
 console.log(`bytes ${bytes.length}`);
 console.log(`sha256 ${createHash('sha256').update(bytes).digest('hex')}`);

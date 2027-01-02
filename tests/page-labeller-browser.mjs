@@ -56,10 +56,10 @@ const parts = problems.flatMap((p, i) => LETTERS.map(l => ({
   ...sample.parts[0], part_id: `${i + 1}(${l})`, label: `Problem ${i + 1}, part (${l})`, problem_number: i + 1, subsection_letter: l,
 })));
 const HOMEWORK = join(work, 'homework.json');
-writeFileSync(HOMEWORK, JSON.stringify({ ...sample, id: 'labeller', courseCode: 'TEST9', title: 'Forty pages', problems, parts }));
+writeFileSync(HOMEWORK, JSON.stringify({ ...sample, id: 'labeller', courseCode: 'TEST9', title: 'Forty pages', problems, parts }), 'utf8');
 const wanted = Array.from({ length: PAGES }, (_, i) => parts[Math.floor(i / 2) % parts.length].part_id);
 
-const blank = await loadImage(readFileSync(GENERIC_PNG));
+const blank = await loadImage(readFileSync(GENERIC_PNG)); // E239 bytes: a PNG
 const files = wanted.map((part, i) => {
   const c = createCanvas(blank.width, blank.height);
   const x = c.getContext('2d');
@@ -70,7 +70,7 @@ const files = wanted.map((part, i) => {
   x.font = '90px sans-serif';
   x.fillText(`invented working, sheet ${i + 1}`, 500, 1700);
   const path = join(work, `page${String(i + 1).padStart(2, '0')}.jpg`);
-  writeFileSync(path, c.toBuffer('image/jpeg', 80));
+  writeFileSync(path, c.toBuffer('image/jpeg', 80)); // E239 bytes: a JPEG
   return path;
 });
 
@@ -115,7 +115,7 @@ try {
   const position = () => evaluate(`${BOX}?.querySelector('[data-labeller-position]')?.innerText ?? 'done'`);
   const labels = () => evaluate(`(() => { const s = JSON.parse(localStorage.getItem('gradebridge_submission')); return s.pages.map(p => (Object.values(s.crops).find(c => c.fromPage === p.id)?.partIds ?? []).join('+')); })()`);
   const nav = (which) => evaluate(`[...${BOX}.querySelectorAll('button:not([data-part])')].at(${which}).click()`);
-  const shot = async (name) => { if (SHOTS) writeFileSync(join(SHOTS, `${name}.png`), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); };
+  const shot = async (name) => { if (SHOTS) writeFileSync(join(SHOTS, `${name}.png`), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); }; // E239 bytes: a PNG
 
   await send('Page.enable'); await send('Runtime.enable'); await send('DOM.enable');
   await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloads });
@@ -208,7 +208,7 @@ try {
   check('the submission is made', !!zip);
   if (zip) {
     await sleep(500);
-    const z = await JSZip.loadAsync(readFileSync(join(downloads, zip)));
+    const z = await JSZip.loadAsync(readFileSync(join(downloads, zip))); // E239 bytes: the downloaded archive
     const payload = JSON.parse(await z.file(Object.keys(z.files).find(n => n.endsWith('.json') && !n.includes('/'))).async('string'));
     const got = Object.values(payload.crops).sort((a, b) => Number(/\d+/.exec(a.page_file)[0]) - Number(/\d+/.exec(b.page_file)[0])).map(c => c.part_id);
     check('in the file every page is under its part, and none is unlabelled', JSON.stringify(got) === JSON.stringify(wanted), got.join(' '));

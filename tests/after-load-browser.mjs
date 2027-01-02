@@ -39,7 +39,7 @@ if (HEIC && !existsSync(HEIC)) { console.error(`no such file: ${HEIC}`); process
 const work = mkdtempSync(join(tmpdir(), 'gb-after-load-'));
 const downloads = join(work, 'downloads');
 mkdirSync(downloads);
-const put = (name, data) => { const p = join(work, name); writeFileSync(p, data); return p; };
+const put = (name, data) => { const p = join(work, name); writeFileSync(p, data, 'utf8'); return p; }; // text and bytes alike: Node applies 'utf8' to a string and ignores it for a Buffer
 const PACKAGE = put('homework.json', JSON.stringify(packageFile()));
 const drawing = (type) => {
   const c = createCanvas(900, 700); const x = c.getContext('2d');
@@ -121,7 +121,7 @@ const submission = async () => {
   for (let i = 0; i < 225; i++) {
     await evaluate(`document.querySelector('[data-unfinished-answers] button:last-of-type')?.click()`);
     const f = readdirSync(downloads).find(n => n.endsWith('.bsz'));
-    if (f) { await sleep(300); return JSZip.loadAsync(readFileSync(join(downloads, f))); }
+    if (f) { await sleep(300); return JSZip.loadAsync(readFileSync(join(downloads, f))); } // E239 bytes: the downloaded archive
     await sleep(200);
   }
   return null;

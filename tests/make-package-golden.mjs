@@ -25,6 +25,6 @@ const pkg = await loadModule('services/submissionPackage.ts', 'golden_pkg.mjs');
 const pi = await loadModule('services/personalInfo.ts', 'golden_pi.mjs');
 
 const both = await buildBoth(pkg, pi);
-writeFileSync(GOLDEN_PATH, JSON.stringify({ builtAt: 'c72450e', ...both }, null, 1) + '\n');
+writeFileSync(GOLDEN_PATH, JSON.stringify({ builtAt: 'c72450e', ...both }, null, 1) + '\n', 'utf8');
 console.log(`wrote ${GOLDEN_PATH}`);
 for (const [k, v] of Object.entries(both)) console.log(`  ${k}: ${v.entries.length} entries`);

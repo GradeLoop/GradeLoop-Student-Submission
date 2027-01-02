@@ -72,7 +72,7 @@ for (const file of files) {
   const { width: w, height: h } = cut.image, ppm = cut.pxPerMm;
   console.log(`  crop ${w}x${h} at ${ppm.toFixed(2)} px/mm`);
   console.log(`  VERDICT ${cut.inkVerdict} (measure alone: ${m.verdict}); ink ${m.inkMm2.toFixed(2)} mm²; box ${JSON.stringify(m.box)}; evidence: specks ${m.speckMm2.toFixed(2)}, faint ${m.faintMm2.toFixed(2)}, deep-line ${m.deepLineMm2.toFixed(2)}, unexplained-line ${m.unexplainedMm2.toFixed(2)} mm²`);
-  writeFileSync(join(OUT, file.replace(/\.jpe?g$/i, '_box.jpg')),
+  writeFileSync(join(OUT, file.replace(/\.jpe?g$/i, '_box.jpg')), // E239 bytes: a JPEG
     jpeg.encode({ data: Buffer.from(cut.image.data.buffer), width: w, height: h }, 90).data);
 
   const depth = P.depthBelowPaper(cut.image, ppm);

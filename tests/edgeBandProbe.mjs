@@ -58,7 +58,7 @@ const rows = [];
 for (const file of readdirSync(join(DIR, 'crops')).filter(f => f.endsWith('.png')).sort()) {
   const meta = byFile[file];
   if (!meta) continue;
-  const { width: w, height: h, data } = PNG.sync.read(readFileSync(join(DIR, 'crops', file)));
+  const { width: w, height: h, data } = PNG.sync.read(readFileSync(join(DIR, 'crops', file))); // E239 bytes: a PNG
   const n = w * h;
   const band = Math.max(1, Math.round(BAND_MM * meta.pxPerMm));
 

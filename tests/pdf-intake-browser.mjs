@@ -48,16 +48,16 @@ const GOODNOTES = join(FIX, 'goodnotes_2026-10-08.pdf');
 const NOTABILITY = join(FIX, 'notability_2026-10-08.pdf');
 const SAMSUNG = join(FIX, 'samsungnotes_2026-10-08.pdf');
 const GENERIC = join(work, 'generic.json');
-writeFileSync(GENERIC, readFileSync(join(HERE, 'fixtures', 'generic_sheet_sample.json'), 'utf8').trim());
+writeFileSync(GENERIC, readFileSync(join(HERE, 'fixtures', 'generic_sheet_sample.json'), 'utf8').trim(), 'utf8');
 const ELECTRONIC = join(work, 'electronic.json');
 writeFileSync(ELECTRONIC, JSON.stringify({
   id: 'PDFTEST1', courseCode: 'TEST', title: 'Image answer', preamble: '', createdAt: 0, updatedAt: 0,
   problems: [{ id: 'p1', name: 'P1', description: 'Draw it.', subsections: [
     { id: 's1', name: 'Sketch', description: 'Upload a picture.', points: 10, submissionType: 'Image', maxImages: 2 },
   ] }],
-}));
+}), 'utf8');
 
-const writePdf = (name, doc) => { const p = join(work, name); writeFileSync(p, Buffer.from(doc.output('arraybuffer'))); return p; };
+const writePdf = (name, doc) => { const p = join(work, name); writeFileSync(p, Buffer.from(doc.output('arraybuffer'))); return p; }; // E239 bytes: a PDF
 const ENCRYPTED = writePdf('locked.pdf', (() => {
   const d = new jsPDF({ unit: 'pt', format: 'letter', encryption: { userPassword: 'student', ownerPassword: 'o', userPermissions: ['print'] } });
   d.text('answers', 72, 72); return d;
@@ -65,14 +65,14 @@ const ENCRYPTED = writePdf('locked.pdf', (() => {
 /** The real generic page, written on, as a one-page PDF: what Replace should take. */
 const ONE_PAGE = writePdf('replacement.pdf', (() => {
   const d = new jsPDF({ unit: 'mm', format: 'letter' });
-  d.addImage(new Uint8Array(readFileSync(GENERIC_PNG)), 'PNG', 0, 0, 215.9, 279.4);
+  d.addImage(new Uint8Array(readFileSync(GENERIC_PNG)), 'PNG', 0, 0, 215.9, 279.4); // E239 bytes: a PNG
   d.setLineWidth(0.6); for (let y = 80; y < 200; y += 12) d.line(30, y, 170, y + 4);
   return d;
 })());
 const DAMAGED = join(work, 'damaged.pdf');
-writeFileSync(DAMAGED, Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.alloc(4000, 0x5a)]));
+writeFileSync(DAMAGED, Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.alloc(4000, 0x5a)])); // E239 bytes: a damaged PDF
 const EMPTY = join(work, 'empty.pdf');
-writeFileSync(EMPTY, Buffer.alloc(0));
+writeFileSync(EMPTY, Buffer.alloc(0)); // E239 bytes: an empty file
 
 // ---------- the browser ----------
 

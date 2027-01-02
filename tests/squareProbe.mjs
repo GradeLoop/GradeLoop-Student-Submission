@@ -70,7 +70,7 @@ for (const c of listRealCaptures()) {
     for (const m of all) {
       box(vis, m.x - m.width, m.y - m.height, m.x + m.width, m.y + m.height, [0, 220, 0], 4);
     }
-    writeFileSync(join(OUT, `${c.file.replace(/\.jpe?g$/i, '')}_k${qr.fields.k}_squares.png`),
+    writeFileSync(join(OUT, `${c.file.replace(/\.jpe?g$/i, '')}_k${qr.fields.k}_squares.png`), // E239 bytes: a PNG
       PNG.sync.write(Object.assign(new PNG({ width: vis.width, height: vis.height }),
         { data: Buffer.from(vis.data.buffer.slice(0)) })));
     console.log(`${c.file} k=${qr.fields.k} s=${s.toFixed(2)} exp=${exp.toFixed(0)} squares=${all.length}`);

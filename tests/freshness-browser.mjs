@@ -38,7 +38,7 @@ const built = JSON.parse(readFileSync(VERSION_FILE, 'utf8'));
 const work = mkdtempSync(join(tmpdir(), 'gb-fresh-browser-'));
 const dl = join(work, 'dl');
 const GENERIC = join(work, 'generic.json');
-writeFileSync(GENERIC, readFileSync(join(HERE, 'fixtures', 'generic_sheet_sample.json'), 'utf8').trim());
+writeFileSync(GENERIC, readFileSync(join(HERE, 'fixtures', 'generic_sheet_sample.json'), 'utf8').trim(), 'utf8');
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const openBrowser = async (port) => {
@@ -87,7 +87,7 @@ const openBrowser = async (port) => {
 let passed = 0, failed = 0; const results = [];
 const check = (name, ok, detail = '') => { ok ? passed++ : failed++; results.push(`  ${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !detail ? '' : `\n          ${detail}`}`); };
 const STATE = `JSON.parse(localStorage.getItem('gradebridge_submission') || '{}')`;
-const serve = (v) => writeFileSync(VERSION_FILE, JSON.stringify({ app_version: v }) + '\n');
+const serve = (v) => writeFileSync(VERSION_FILE, JSON.stringify({ app_version: v }) + '\n', 'utf8');
 const tickPersonalInfo = `(() => { const c = document.querySelector('#personal-info-confirmation input[type=checkbox]'); if (c && !c.checked) c.click(); })()`;
 const clickDownload = `[...document.querySelectorAll('button')].find(x => /Download submission/.test(x.innerText)).click()`;
 
@@ -160,7 +160,7 @@ try {
   check('the download is built after the reload', zips.length === 1, zips.join(', '));
   if (zips.length) {
     await sleep(800);
-    const z = await JSZip.loadAsync(readFileSync(join(dl, zips[0])));
+    const z = await JSZip.loadAsync(readFileSync(join(dl, zips[0]))); // E239 bytes: the downloaded archive
     const payload = JSON.parse(await z.file(Object.keys(z.files).find(n => n.endsWith('.json') && !n.includes('/'))).async('string'));
     check(`it records app_version ${built.app_version}`, payload.app_version === built.app_version, payload.app_version);
     check('the self-check says complete', await b.evaluate(`document.querySelector('[data-self-check]')?.getAttribute('data-self-check') === 'complete'`));

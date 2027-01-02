@@ -50,7 +50,7 @@ if (!existsSync(wasmPath)) {
   process.exit(0);
 }
 
-const installed = readFileSync(wasmPath);
+const installed = readFileSync(wasmPath); // E239 bytes: the wasm file, hashed
 const installedSha = createHash('sha256').update(installed).digest('hex');
 const installedVersion = JSON.parse(readFileSync(pkgPath, 'utf8')).version;
 

@@ -44,7 +44,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const work = mkdtempSync(join(tmpdir(), 'gb-pending-photos-'));
 const downloads = join(work, 'downloads');
 mkdirSync(downloads);
-const put = (name, data) => { const p = join(work, name); writeFileSync(p, data); return p; };
+const put = (name, data) => { const p = join(work, name); writeFileSync(p, data, 'utf8'); return p; }; // text and bytes alike: Node applies 'utf8' to a string and ignores it for a Buffer
 const PACKAGE = put('homework.json', JSON.stringify(packageFile()));
 const photo = (seed) => {
   const c = createCanvas(1600, 1200);
@@ -147,7 +147,7 @@ try {
     while (Date.now() - t0 < ms) {
       await anyway();
       const f = readdirSync(downloads).find(n => re.test(n));
-      if (f) { await sleep(150); return readFileSync(join(downloads, f)); }
+      if (f) { await sleep(150); return readFileSync(join(downloads, f)); } // E239 bytes: the downloaded file
       if (await evaluate(`!!document.querySelector('[role=dialog]')`)) { await sleep(400); if (!readdirSync(downloads).some(n => re.test(n))) return null; }
       await sleep(50);
     }

@@ -30,7 +30,7 @@ const REPO = resolve(HERE, '..');
 
 const pkg = JSON.parse(readFileSync(join(REPO, 'node_modules', 'zxing-wasm', 'package.json'), 'utf8'));
 const wasmPath = join(REPO, 'node_modules', 'zxing-wasm', 'dist', 'reader', 'zxing_reader.wasm');
-const bytes = readFileSync(wasmPath);
+const bytes = readFileSync(wasmPath); // E239 bytes: the wasm file
 const sha256 = createHash('sha256').update(bytes).digest('hex');
 const base64 = bytes.toString('base64');
 
@@ -61,7 +61,7 @@ export const ZXING_READER_WASM_BYTES = ${bytes.length};
 
 export const ZXING_READER_WASM_BASE64 =
   '${base64}';
-`);
+`, 'utf8');
 
 console.log(`zxing-wasm ${pkg.version}`);
 console.log(`  binary   ${bytes.length.toLocaleString()} bytes`);

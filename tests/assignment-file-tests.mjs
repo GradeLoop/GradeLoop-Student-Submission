@@ -156,7 +156,7 @@ const REAL = [
 ];
 for (const [what, name, sha, mode, units] of REAL) {
   await check(`loads: ${what}`, () => {
-    const bytes = readFileSync(join(FIXTURES, name));
+    const bytes = readFileSync(join(FIXTURES, name)); // E239 bytes: hashed as bytes
     const got = createHash('sha256').update(bytes).digest('hex');
     assert(got === sha, `${name} is not the file recorded: ${got}`);
     const r = gl.readGradeLoopPackage(JSON.parse(bytes.toString('utf8')));

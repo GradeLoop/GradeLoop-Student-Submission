@@ -18,5 +18,5 @@ import { PART_TITLE_GOLDEN_PATH, buildReviewHarness, todaysOutputs } from './par
 const { renderReview, cleanup } = await buildReviewHarness();
 const out = await todaysOutputs(renderReview);
 cleanup();
-writeFileSync(PART_TITLE_GOLDEN_PATH, JSON.stringify({ builtAt: 'cbb0569', ...out }, null, 1) + '\n');
+writeFileSync(PART_TITLE_GOLDEN_PATH, JSON.stringify({ builtAt: 'cbb0569', ...out }, null, 1) + '\n', 'utf8');
 console.log(`wrote ${PART_TITLE_GOLDEN_PATH}: review ${out.review.length} chars, notice ${JSON.stringify(out.notice).length} chars`);

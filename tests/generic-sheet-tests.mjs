@@ -76,7 +76,7 @@ results.push('  0. the real generic page');
 
 const PDF_SHA256 = 'a49041f869f707d10fe2b826f24f415c65ed9288b9a4f947b62f6d3e4b82a98d';
 check('the page fixture is the PDF exported from the live Assignment Maker (index-B1cnuwf-.js)', () =>
-  assert(createHash('sha256').update(readFileSync(GENERIC_PDF)).digest('hex') === PDF_SHA256,
+  assert(createHash('sha256').update(readFileSync(GENERIC_PDF)).digest('hex') === PDF_SHA256, // E239 bytes: the PDF, hashed
     `${GENERIC_PDF} is not the exported page`));
 {
   // The 300 dpi rendering is only a convenience for Node, which has no PDF
@@ -95,11 +95,11 @@ check('the page fixture is the PDF exported from the live Assignment Maker (inde
     execFileSync('python', ['-c',
       'import sys, pymupdf; p = pymupdf.open(sys.argv[1])[0].get_pixmap(dpi=300, colorspace=pymupdf.csGRAY); ' +
       'open(sys.argv[2], "wb").write(p.samples)', GENERIC_PDF, out], { stdio: 'ignore' });
-    rendered = readFileSync(out);
+    rendered = readFileSync(out); // E239 bytes: raw pixels
   } catch { /* no python or no MuPDF */ }
   finally { rmSync(scratch, { recursive: true, force: true }); }
   if (rendered) {
-    const png = PNG.sync.read(readFileSync(GENERIC_PNG));
+    const png = PNG.sync.read(readFileSync(GENERIC_PNG)); // E239 bytes: a PNG
     const differs = (pngData) => {
       if (rendered.length !== png.width * png.height) return `render is ${rendered.length} bytes`;
       for (let i = 0; i < rendered.length; i++) {

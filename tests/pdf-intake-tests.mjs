@@ -103,7 +103,7 @@ const REAL = [
     sha: '38a634e926c18c3377fb20b028c04581421886181a35b99a199216daa6ad7689' },
 ];
 for (const r of REAL) {
-  r.bytes = new Uint8Array(readFileSync(join(FIX, r.file)));
+  r.bytes = new Uint8Array(readFileSync(join(FIX, r.file))); // E239 bytes: a PDF
   await checkAsync(`${r.app}: the fixture is the export of 8 October (SHA-256 ${r.sha.slice(0, 12)}â€¦)`, async () =>
     assert(createHash('sha256').update(r.bytes).digest('hex') === r.sha, `${r.file} has changed`));
 }
@@ -115,7 +115,7 @@ const PRINTED = {
   file: 'printtopdf_2026-10-11.pdf', app: 'Print To PDF',
   sha: '43895e5ea4b7bd394a2555a20c82768589a7dd11213a56dfe1f2a56fa1b4a5a8',
 };
-PRINTED.bytes = new Uint8Array(readFileSync(join(FIX, PRINTED.file)));
+PRINTED.bytes = new Uint8Array(readFileSync(join(FIX, PRINTED.file))); // E239 bytes: a PDF
 await checkAsync(`${PRINTED.app}: the fixture is the export of 11 October (SHA-256 ${PRINTED.sha.slice(0, 12)}â€¦)`, async () =>
   assert(createHash('sha256').update(PRINTED.bytes).digest('hex') === PRINTED.sha, `${PRINTED.file} has changed`));
 
@@ -306,7 +306,7 @@ const garbage = (() => {
   const out = new Uint8Array(head.length + body.length); out.set(head); out.set(body, head.length);
   return out;
 })();
-const jpegNamedPdf = new Uint8Array(readFileSync(GENERIC_PNG)).slice(0, 4096);
+const jpegNamedPdf = new Uint8Array(readFileSync(GENERIC_PNG)).slice(0, 4096); // E239 bytes: a PNG
 
 await refusedAs('a password-protected PDF', encrypted, 'encrypted', I.PDF_WORDING.encrypted);
 await refusedAs('a PDF whose body is noise after a valid header', garbage, 'damaged', I.PDF_WORDING.damaged);
@@ -378,7 +378,7 @@ const NAME = 'Ottoline Quarrender';
 const NAME_TOKENS = ['Ottoline', 'Quarrender'];
 const named = (() => {
   const doc = new jsPDF({ unit: 'mm', format: 'letter' });
-  doc.addImage(new Uint8Array(readFileSync(GENERIC_PNG)), 'PNG', 0, 0, 215.9, 279.4);
+  doc.addImage(new Uint8Array(readFileSync(GENERIC_PNG)), 'PNG', 0, 0, 215.9, 279.4); // E239 bytes: a PNG
   doc.setDrawColor(20, 20, 20); doc.setLineWidth(0.6);
   for (let y = 80; y < 200; y += 12) doc.line(30, y, 170, y + 4);   // the "handwriting"
   doc.setProperties({ title: `${NAME} HW1`, subject: NAME, author: NAME, keywords: NAME, creator: NAME });
