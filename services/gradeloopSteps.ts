@@ -103,6 +103,33 @@ export const typedAnswers = (a: GradeLoopAssignment, data: SubmissionData) =>
     return { ...u, text, images, empty: text === '' && images.length === 0 };
   });
 
+/**
+ * E107 (coordinator, 1 January 2027, 21:08): what the note under a handwritten part says follows
+ * that part's page. `none`: no page yet. `added`: a page read and filed for it. `kept`: a page the
+ * app could not read, kept by the student (E236). Worked out from `labelledPages`, the same list
+ * step 3 (Check) shows, so the note and Check never disagree: a page counts for a part once its
+ * question is that part's choice (with two or more choices, the one the student picked). Where a
+ * part has both a read page and a kept one, it says `kept`, since one of its pages was not read.
+ * Keyed by unit id; every handwritten unit has a state.
+ */
+export type OnPaperState = 'none' | 'added' | 'kept';
+
+export const onPaperStates = (
+  a: GradeLoopAssignment, crops: Record<string, CropRef>, pages: PageRef[],
+): Record<string, OnPaperState> => {
+  const out: Record<string, OnPaperState> = {};
+  for (const u of unitsToHandIn(a)) if (u.kind === 'handwritten') out[u.id] = 'none';
+  const kept = new Set(pages.filter(p => p.registration?.keptByStudent === true).map(p => p.id));
+  for (const p of labelledPages(crops, pages, handwrittenAllowance(a).choices)) {
+    if (!p.choice) continue;
+    const state: OnPaperState = p.crop.fromPage !== undefined && kept.has(p.crop.fromPage) ? 'kept' : 'added';
+    for (const u of unitsOfChoice(a, p.choice.part_id)) {
+      if (out[u.id] !== 'kept') out[u.id] = state;
+    }
+  }
+  return out;
+};
+
 const n = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`;
 
 /**
@@ -133,6 +160,10 @@ export const STEPS_WORDING = {
   /** Step 2, under a handwritten part (coordinator, 1 Jan 2027, 12:58, words of 13:28, R6 item 3): the first sentence is bold. */
   onPaperLead: 'Answer on paper.',
   onPaperRest: 'Write this part on the answer page, and add a photo of the page above.',
+  /** The same note once a page for the part is read and filed, with a green tick (coordinator, 1 Jan 2027, 21:08, E107). */
+  onPaperAdded: 'Your page is added above.',
+  /** The same note once a page the app could not read is kept for the part (E107, 21:08; E236). */
+  onPaperKept: 'Your page is added above, but could not be read; your instructor grades it as it is.',
   /** Step 2, handwritten: the running count. More than the total is said, never blocked. */
   pageCount: (added: number, total: number): string =>
     `${n(added, 'page', 'pages')} added. This homework allows ${total}.`,

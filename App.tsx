@@ -41,7 +41,7 @@ import { FitNotice, fitNoticeFromPayload } from './services/fitNotice';
 import { LayoutMapError, parseLayoutCsv } from './services/layoutMap';
 import { registerAndCropPage } from './services/pageCrops';
 import { PHOTO_TEST_ASSIGNMENT_FILE, PHOTO_TEST_QUERY } from './services/photoTest';
-import { STEPS_WORDING } from './services/gradeloopSteps';
+import { STEPS_WORDING, onPaperStates } from './services/gradeloopSteps';
 import { GBGEN1_MAP_CSV, GBGEN1_MAP_NAME, HAND_IN_STOP_WORDING, asGenericSheet, handInStops, isGradeLoopHandwritten, keptPageCrop } from './services/gradeloopHandwritten';
 import {
   chooseGenericProblem, fieldsUrlKey, genericCompletenessNotice, genericCoverage, genericCropRecord, isGenericSheet, labelGenericPage,
@@ -303,6 +303,10 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
   // An Assignment Maker (Fall) file is open: what is shown only then keeps its words (freeze). The
   // home page and side panel words of 1 Jan 2027, 09:20 (E107) are everyone's otherwise.
   const fallOpen = !!state.assignment && !gradeLoop;
+  // E107 (coordinator 1 Jan 2027, 21:08): the note under each handwritten part follows its page,
+  // worked out from the pages and crops step 3 (Check) lists, so the two never disagree.
+  const glOnPaper = useMemo(() => (gradeLoop && gradeLoop.inputMode === 'handwritten'
+    ? onPaperStates(gradeLoop, state.crops, state.pages) : {}), [gradeLoop, state.crops, state.pages]);
 
   // Whether the tick still covers what is on screen. Recomputed only when an
   // answer, a page or a crop actually changes (reference identity), which is
@@ -2231,6 +2235,7 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
                       gradeLoop
                       onAnswerUpdate={updateAnswer}
                       onImagePending={trackPendingImage}
+                      onPaper={glOnPaper}
                     />
                   ))}
                   {gradeLoop.reference && (
@@ -2365,6 +2370,7 @@ const App: React.FC<{ liveBuild: Promise<Freshness> }> = ({ liveBuild }) => {
                        gradeLoop={gradeLoop !== null}
                        onAnswerUpdate={gradeLoop ? updateAnswer : undefined}
                        onImagePending={gradeLoop ? trackPendingImage : undefined}
+                       onPaper={gradeLoop ? glOnPaper : undefined}
                      />
                    ))}
                  </div>

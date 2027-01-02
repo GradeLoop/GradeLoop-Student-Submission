@@ -20,6 +20,12 @@
 //      then removed with the in-page "Remove page 3?" (Cancel first, then Remove): the count, Check
 //      and the file all lose it, no "Page 0", and no browser dialog at any point.
 //   G. fault B: the only page removed, then a reload: it does not come back.
+//   H. E107 (coordinator 1 Jan 2027, 21:08): a typed question and one handwritten part. The note
+//      under the part says "add a photo" before a page, and "Your page is added above." with the
+//      green tick once the page is read and filed.
+//   I. the same with two handwritten choices (1(a) alone, 1(b) and 1(c) on one page): one page
+//      given to 1(a) changes only 1(a)'s note; a page kept unread and given to 1(b) and 1(c) makes
+//      theirs "could not be read". The notes agree with step 3 throughout.
 // In every run: no browser dialog, no request but the app's own files and version.json, and the
 // visible words on each step are counted.
 //
@@ -99,6 +105,13 @@ const twenty = writeJson('twenty.json', { ...photoTest, id: `${photoTest.id}-twe
     subsections: [JSON.parse(JSON.stringify(unitOf(`q${String(i + 1).padStart(2, '0')}`, String(i + 1), 2)))] })) });
 const oneUnit = writeJson('one.json', { ...photoTest, id: `${photoTest.id}-one`, title: 'One question (test)',
   problems: [{ id: 'p1', name: 'Problem 1', description: 'Invented.', subsections: [JSON.parse(JSON.stringify(unitOf('q00', '1', 2)))] }] });
+// E107 21:08 (H, I): a typed question beside the handwritten parts, so step 2 shows the notes.
+const typedUnit = { id: 'q00', name: 'Warm-up', description: 'Invented: type one word.', points: 1, submissionType: 'Text' };
+const renumber = (subs) => subs.map((u, i) => ({ ...JSON.parse(JSON.stringify(u)), id: `q${String(i).padStart(2, '0')}` }));
+const typedOneHw = writeJson('typed_one_hw.json', { ...photoTest, id: `${photoTest.id}-typed-one`, title: 'Typed and one handwritten (test)',
+  problems: [{ id: 'p1', name: 'Problem 1', description: 'Invented.', subsections: renumber([typedUnit, unitOf('q01', '1(a)', 1)]) }] });
+const typedTwoHw = writeJson('typed_two_hw.json', { ...photoTest, id: `${photoTest.id}-typed-two`, title: 'Typed and two handwritten (test)',
+  problems: [{ ...photoTest.problems[0], subsections: renumber([typedUnit, ...photoTest.problems[0].subsections]) }] });
 const two = await makePdf('two_pages.pdf', [['1  a  1 1', ['1(a) Invented answer']], ['1  b, c  1 1', ['1(b) and 1(c) Invented']]]);
 const forty = await makePdf('forty_pages.pdf', Array.from({ length: 40 }, (_, i) => [`${(i >> 1) + 1}  -  ${(i % 2) + 1} 2`, [`Invented answer, question ${(i >> 1) + 1}`]]));
 const oneOne = await makePdf('one_one.pdf', [['1  -  1 1', ['Invented, the only page']]]);
@@ -290,7 +303,7 @@ const handwritten = (pdf, expectPages, labelFor) => async ({ page, tap, pick, co
 browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', headless: true });
 const report = {};
 // --only A,D runs those alone.
-const ONLY = (arg('--only') ?? 'A,B,C,D,E,F,G').split(',');
+const ONLY = (arg('--only') ?? 'A,B,C,D,E,F,G,H,I').split(',');
 const want = (k) => ONLY.includes(k);
 try {
   if (want('A')) {
@@ -468,6 +481,90 @@ try {
   await ctx.close();
   check('G: no browser dialog', dialogs.length === 0, dialogs.join(' | '));
   check('G: after the reload the removed page has not come back', count === 0 && shown === 0, `count ${count}, pictures ${shown}`);
+  }
+  // E107 21:08: the note under a handwritten part follows its page (H, I). No download: the
+  // note is on step 2, and step 3 is read to see that the two agree.
+  const noteRun = async (file) => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage();
+    const dialogs = [];
+    page.on('dialog', async d => { dialogs.push(d.message()); await d.accept(); });
+    await page.goto(BASE);
+    await page.locator('[data-welcome-notice] button', { hasText: 'Start' }).click();
+    await page.locator('input[data-home-open]').setInputFiles(file);
+    await page.waitForSelector('[data-gradeloop-steps]');
+    await page.locator('[data-step-panel="1"] [data-step-next]').click();
+    const notes = () => page.evaluate(() => [...document.querySelectorAll('[data-step-panel="2"] [data-on-paper]')].map(el => ({
+      state: el.getAttribute('data-on-paper'), text: el.innerText.replace(/\s+/g, ' ').trim(),
+      tick: !!el.querySelector('svg.lucide'), green: el.className.includes('bg-green-50') && el.className.includes('text-green-800'),
+      shown: !!el.offsetParent })));
+    const checkLabels = () => page.evaluate(() => [...document.querySelectorAll('[data-step-panel="3"] [data-check-page]')].map(el => {
+      const sel = el.querySelector('select');
+      return sel ? sel.options[sel.selectedIndex]?.text ?? '' : (el.querySelector('.font-semibold')?.textContent ?? '');
+    }));
+    const waitCount = (n) => page.waitForFunction((k) => Number(document.querySelector('[data-page-count]')?.getAttribute('data-page-count')) === k, n, { timeout: 120000 });
+    const waitNote = (i, state) => page.waitForFunction(([k, st]) => document.querySelectorAll('[data-step-panel="2"] [data-on-paper]')[k]?.getAttribute('data-on-paper') === st,
+      [i, state], { timeout: 30000 }).catch(() => {});
+    return { ctx, page, dialogs, notes, checkLabels, waitCount, waitNote };
+  };
+  const ADD_PHOTO = 'Answer on paper. Write this part on the answer page, and add a photo of the page above.';
+  const ADDED = 'Answer on paper. Your page is added above.';
+  const KEPT = 'Answer on paper. Your page is added above, but could not be read; your instructor grades it as it is.';
+  if (want('H')) {
+  section('H. E107 21:08: a typed question and one handwritten part, the note before and after the page');
+  const r = await noteRun(typedOneHw);
+  const before = await r.notes();
+  await r.page.locator('[data-step-panel="2"] input[type="file"][multiple]').setInputFiles(oneOne);
+  await r.waitCount(1);
+  await r.waitNote(0, 'added');
+  const after = await r.notes();
+  const checkAfter = await r.checkLabels();
+  await r.ctx.close();
+  check('H: no browser dialog', r.dialogs.length === 0, r.dialogs.join(' | '));
+  check('H: before any page, the note under 1(a) says to add a photo (no tick)',
+    before.length === 1 && before[0].shown && before[0].state === 'none' && before[0].text === ADD_PHOTO && !before[0].tick, JSON.stringify(before));
+  check('H: once the page is read and filed, the note says "Your page is added above." with the green tick',
+    after.length === 1 && after[0].state === 'added' && after[0].text === ADDED && after[0].tick && after[0].green, JSON.stringify(after));
+  check('H: step 3 shows the same page under 1(a)', JSON.stringify(checkAfter) === JSON.stringify(['1(a)']), JSON.stringify(checkAfter));
+  }
+  if (want('I')) {
+  section('I. E107 21:08: two handwritten choices, only one with a page; then a kept page for the other');
+  const r = await noteRun(typedTwoHw);
+  const panel = r.page.locator('[data-step-panel="2"]');
+  const before = await r.notes();
+  await panel.locator('input[type="file"][multiple]').setInputFiles(oneOne);
+  await r.waitCount(1);
+  const unlabelled = await r.notes();
+  const lab = panel.locator('[data-page-labeller]');
+  await lab.locator('button[data-part="q01"]').waitFor();
+  await r.page.waitForTimeout(400);
+  await lab.locator('button[data-part="q01"]').click();
+  await r.waitNote(0, 'added');
+  const oneDone = await r.notes();
+  const checkOne = await r.checkLabels();
+  // A page the app cannot read, kept, and given to 1(b) and 1(c).
+  await panel.locator('input[type="file"][multiple]').setInputFiles(unreadFile);
+  await panel.locator('[data-keep-page]').waitFor({ timeout: 120000 });
+  await panel.locator('[data-keep-page]').click();
+  await r.waitCount(2);
+  await lab.locator('button[data-part="group:g1"]').waitFor();
+  await r.page.waitForTimeout(400);
+  await lab.locator('button[data-part="group:g1"]').click();
+  await r.waitNote(1, 'kept');
+  const withKept = await r.notes();
+  const checkTwo = await r.checkLabels();
+  await r.ctx.close();
+  const st = (ns) => ns.map(x => x.state).join(',');
+  check('I: no browser dialog', r.dialogs.length === 0, r.dialogs.join(' | '));
+  check('I: before any page, all three notes say to add a photo', before.length === 3 && before.every(x => x.state === 'none' && x.text === ADD_PHOTO && !x.tick), JSON.stringify(before));
+  check('I: a page added but not yet given a question changes no note', st(unlabelled) === 'none,none,none', st(unlabelled));
+  check('I: the page given to 1(a): only 1(a)\'s note changes, with the tick; 1(b) and 1(c) still say to add a photo',
+    st(oneDone) === 'added,none,none' && oneDone[0].text === ADDED && oneDone[0].tick && oneDone[0].green
+      && oneDone.slice(1).every(x => x.text === ADD_PHOTO && !x.tick), JSON.stringify(oneDone));
+  check('I: step 3 agrees (one page, under 1(a))', JSON.stringify(checkOne) === JSON.stringify(['1(a)']), JSON.stringify(checkOne));
+  check('I: a kept page given to 1(b) and 1(c): their notes say it could not be read, no tick; 1(a) keeps its tick',
+    st(withKept) === 'added,kept,kept' && withKept[0].text === ADDED && withKept.slice(1).every(x => x.text === KEPT && !x.tick), JSON.stringify(withKept));
+  check('I: step 3 agrees (1(a), and 1(b) and 1(c))', checkTwo.length === 2 && checkTwo[0] === '1(a)' && checkTwo[1] === '1(b) and 1(c)', JSON.stringify(checkTwo));
   }
 } catch (err) {
   failed++;

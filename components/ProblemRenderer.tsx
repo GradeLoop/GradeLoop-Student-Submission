@@ -1,10 +1,11 @@
 import React from 'react';
+import { CheckCircle2 } from 'lucide-react';
 import { Problem, Subsection, SubmissionData, SubmissionType } from '../types';
 import SubmissionWidget, { type AnswerUpdate, type ImagesAdded } from './SubmissionWidget';
 import { maxCharactersOf } from '../services/gradeloopPackage';
 import { plural } from '../services/plural';
 import { LatexContent } from './KatexRenderer';
-import { STEPS_WORDING } from '../services/gradeloopSteps';
+import { STEPS_WORDING, type OnPaperState } from '../services/gradeloopSteps';
 
 interface ProblemRendererProps {
   problem: Problem;
@@ -19,6 +20,11 @@ interface ProblemRendererProps {
   onAnswerUpdate?: AnswerUpdate;
   /** GradeLoop only: told of every image still being prepared. */
   onImagePending?: (work: Promise<ImagesAdded>) => void;
+  /**
+   * GradeLoop only: each handwritten unit's page state, by unit id (`onPaperStates`, the list
+   * step 3 shows). A unit not in it has no page yet. E107, coordinator 1 Jan 2027, 21:08.
+   */
+  onPaper?: Record<string, OnPaperState>;
 }
 
 const AI_GRADED_STRINGS = new Set([
@@ -68,7 +74,7 @@ const calculateProblemPoints = (subsections: Subsection[]): number => {
   return subsections.reduce((sum, sub) => sum + sub.points, 0);
 };
 
-const ProblemRenderer: React.FC<ProblemRendererProps> = ({ problem, problemIndex, submissionData, onSubmissionChange, genericSheet = false, gradeLoop = false, onAnswerUpdate, onImagePending }) => {
+const ProblemRenderer: React.FC<ProblemRendererProps> = ({ problem, problemIndex, submissionData, onSubmissionChange, genericSheet = false, gradeLoop = false, onAnswerUpdate, onImagePending, onPaper }) => {
   const problemId = `p${problemIndex}`;
   const problemPoints = calculateProblemPoints(problem.subsections);
   const problemStatement = getStatement(problem.name, problem.description);
@@ -100,6 +106,8 @@ const ProblemRenderer: React.FC<ProblemRendererProps> = ({ problem, problemIndex
               const subId = `${problemId}_s${sIdx}`;
               const subStatement = sub.name || sub.description;
               const widgetType = getWidgetType(sub.submissionType);
+              // GradeLoop, a handwritten part: the state of its page, as step 3 sees it (E107, 21:08).
+              const paper: OnPaperState = onPaper?.[sub.id] ?? 'none';
 
               return (
                 <div key={sub.id || sIdx} className="space-y-4">
@@ -126,10 +134,23 @@ const ProblemRenderer: React.FC<ProblemRendererProps> = ({ problem, problemIndex
                       // A GradeLoop file: the coordinator's words of 1 January 2027, 13:28 (E107, R6),
                       // which drop "then say which part it is" (no step asks it of a file with one
                       // handwritten choice; with more, step 2's labeller asks it itself).
+                      // Once a page is added the note says so (E107, 21:08): read and filed, with
+                      // the green tick of the app's other done items (the labeller's "Every page has
+                      // a question."); or kept unread (E236).
                       gradeLoop ? (
-                        <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-600" data-on-paper>
-                          <span className="font-medium text-slate-700">{STEPS_WORDING.onPaperLead}</span>{' '}
-                          {STEPS_WORDING.onPaperRest}
+                        <div
+                          className={paper === 'added'
+                            ? 'rounded-lg border border-green-300 bg-green-50 px-4 py-3 text-sm text-green-800 flex items-center gap-2'
+                            : 'rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-600'}
+                          data-on-paper={paper}
+                        >
+                          {paper === 'added' && <CheckCircle2 className="w-5 h-5 flex-shrink-0" aria-hidden="true" />}
+                          <span>
+                            <span className={paper === 'added' ? 'font-medium' : 'font-medium text-slate-700'}>{STEPS_WORDING.onPaperLead}</span>{' '}
+                            {paper === 'added' ? STEPS_WORDING.onPaperAdded
+                              : paper === 'kept' ? STEPS_WORDING.onPaperKept
+                              : STEPS_WORDING.onPaperRest}
+                          </span>
                         </div>
                       ) : (
                       <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-600">

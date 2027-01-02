@@ -17,9 +17,11 @@
 
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { build } from 'esbuild';
 import { loadModule } from './captureSet.mjs';
 
 const REPO = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -33,7 +35,8 @@ const check = (name, ok, detail = '') => {
 
 console.log('\nE107 screen words (coordinator 31 Dec 2026, 18:46)\n');
 
-const { STEPS_WORDING: W } = await loadModule('services/gradeloopSteps.ts', 'screen_words_steps.mjs');
+const STEPS = await loadModule('services/gradeloopSteps.ts', 'screen_words_steps.mjs');
+const { STEPS_WORDING: W } = STEPS;
 const FILES = {
   welcome: src('components/PrivacyNotice.tsx'),
   app: src('App.tsx'),
@@ -136,13 +139,117 @@ const glBranch = (() => {
 })();
 check(`Step 2, under a handwritten part: "${ON_PAPER_1258}"`,
   `${W.onPaperLead} ${W.onPaperRest}` === ON_PAPER_1258
-    && glBranch.includes('{STEPS_WORDING.onPaperLead}') && glBranch.includes('{STEPS_WORDING.onPaperRest}'), glBranch.slice(0, 200));
+    && glBranch.includes('{STEPS_WORDING.onPaperLead}') && glBranch.includes(': STEPS_WORDING.onPaperRest}'), glBranch.slice(0, 200));
 check('Step 2, under a handwritten part: the GradeLoop note never asks the student to say which part',
   glBranch !== '' && !/which part|say which/i.test(glBranch)
     && !Object.values(W).some(v => typeof v === 'string' && /which part it is|say which part/i.test(v)));
 check('Step 2, under a handwritten part: the Assignment Maker note is unchanged (Fall)',
   has('problem', "{genericSheet ? ', then say which part it is.' : '.'}")
     && has('problem', 'Write this part in your handwritten work and upload the page in'));
+
+// ---------- 1 January 2027, 21:08 (E107): the note follows the state of the part's page ----------
+// Coordinator order inbox/APP/2027-01-01_2108: no page yet (unchanged), a page read and filed (a
+// green tick, as the labeller's done line), a page kept unread (E236). With two or more handwritten
+// choices, each part follows the page the student chose for it. The state comes from
+// `onPaperStates`, which reads `labelledPages`, the list step 3 (Check) shows.
+console.log('\n  the note once the page is added (coordinator 1 Jan 2027, 21:08)\n');
+const ON_PAPER_ADDED = 'Answer on paper. Your page is added above.';
+const ON_PAPER_KEPT = 'Answer on paper. Your page is added above, but could not be read; your instructor grades it as it is.';
+check(`E107 21:08, a page read and filed: "${ON_PAPER_ADDED}"`, `${W.onPaperLead} ${W.onPaperAdded}` === ON_PAPER_ADDED
+  && glBranch.includes('STEPS_WORDING.onPaperAdded'));
+check(`E107 21:08, a page kept unread: "${ON_PAPER_KEPT}"`, `${W.onPaperLead} ${W.onPaperKept}` === ON_PAPER_KEPT
+  && glBranch.includes('STEPS_WORDING.onPaperKept'));
+check('E107 21:08, no page yet: the words of 13:28, unchanged', `${W.onPaperLead} ${W.onPaperRest}` === ON_PAPER_1258
+  && glBranch.includes('STEPS_WORDING.onPaperRest'));
+check('E107 21:08: the note and step 3 read the same pages (onPaperStates from labelledPages; App passes the crops and pages Check gets)',
+  /export const onPaperStates[\s\S]{0,900}labelledPages\(crops, pages, handwrittenAllowance\(a\)\.choices\)/.test(src('services/gradeloopSteps.ts'))
+    && has('steps', 'labelledPages(props.crops, props.pages, choices)') && has('steps', 'handwrittenAllowance(a)')
+    && has('app', 'onPaperStates(gradeLoop, state.crops, state.pages)')
+    && (FILES.app.match(/onPaper=\{(glOnPaper|gradeLoop \? glOnPaper : undefined)\}/g) ?? []).length === 2
+    && has('app', 'crops={state.crops}') && has('app', 'pages={state.pages}'));
+
+// A mixed file (invented): one typed unit, 1(a) handwritten alone, 1(b) and 1(c) sharing a page.
+const hw = (id, name, group) => ({ id, name, description: '', points: 5, submissionType: 'Handwritten', max_pages: 1, ...(group ? { page_group: group } : {}) });
+const MIXED = { id: 'invented-e107-2108', title: 'Invented (test)', courseCode: 'TEST 1', inputMode: 'handwritten', problems: [
+  { id: 'p1', name: 'Problem 1', description: '', subsections: [
+    { id: 'q00', name: 'Warm-up', description: '', points: 5, submissionType: 'Text' },
+    hw('q01', '1(a)'), hw('q02', '1(b)', 'g1'), hw('q03', '1(c)', 'g1'),
+  ] },
+] };
+const pageOf = (id, kept) => ({ id, file: `${id}.jpg`, width: 1650, height: 2200,
+  registration: kept ? { status: 'failed', keptByStudent: true } : { status: 'ok' } });
+const cropOf = (id, fromPage, partId) => ({ regionId: id, fromPage, partSource: 'student', ...(partId ? { partId, partIds: [partId] } : {}) });
+const statesOf = (pages, crops) => STEPS.onPaperStates(MIXED, Object.fromEntries(crops.map(c => [c.regionId, c])), pages);
+const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+{
+  const none = statesOf([], []);
+  check('E107 21:08 state, no page yet: every handwritten part is "none", the typed one has no note',
+    same(none, { q01: 'none', q02: 'none', q03: 'none' }), JSON.stringify(none));
+  const unlabelled = statesOf([pageOf('a')], [cropOf('ca', 'a', null)]);
+  check('E107 21:08 state: a page read but not yet given a question (two or more choices) leaves every part "none"',
+    same(unlabelled, { q01: 'none', q02: 'none', q03: 'none' }), JSON.stringify(unlabelled));
+  const added = statesOf([pageOf('a')], [cropOf('ca', 'a', 'q01')]);
+  check('E107 21:08 state, a page read and filed: 1(a) is "added", the parts with no page stay "none"',
+    same(added, { q01: 'added', q02: 'none', q03: 'none' }), JSON.stringify(added));
+  const kept = statesOf([pageOf('a'), pageOf('k', true)], [cropOf('ca', 'a', 'q01'), cropOf('ck', 'k', 'group:g1')]);
+  check('E107 21:08 state, a page kept unread: 1(b) and 1(c) (one shared page) are "kept", 1(a) stays "added"',
+    same(kept, { q01: 'added', q02: 'kept', q03: 'kept' }), JSON.stringify(kept));
+  const moved = statesOf([pageOf('a')], [cropOf('ca', 'a', 'group:g1')]);
+  check('E107 21:08 state: each part follows the page chosen for it (the page moved to 1(b) and 1(c); 1(a) back to "none")',
+    same(moved, { q01: 'none', q02: 'added', q03: 'added' }), JSON.stringify(moved));
+  const both = statesOf([pageOf('a'), pageOf('k', true)], [cropOf('ca', 'a', 'q01'), cropOf('ck', 'k', 'q01')]);
+  check('E107 21:08 state: a part with a read page and a kept one says "kept"', same(both, { q01: 'kept', q02: 'none', q03: 'none' }), JSON.stringify(both));
+}
+
+// The note as rendered, one state each (server-side render of ProblemRenderer).
+{
+  const outDir = mkdtempSync(join(tmpdir(), 'gl-note-states-'));
+  try {
+    const harness = join(outDir, 'note-harness.mjs');
+    await build({
+      stdin: {
+        contents: `
+          import * as React from 'react';
+          import { renderToStaticMarkup } from 'react-dom/server';
+          import ProblemRenderer from './components/ProblemRenderer';
+          export const render = (problem, onPaper, gradeLoop) => renderToStaticMarkup(React.createElement(ProblemRenderer, {
+            problem, problemIndex: 0, submissionData: {}, onSubmissionChange: () => {}, gradeLoop, onPaper }));
+        `,
+        resolveDir: REPO, loader: 'tsx', sourcefile: 'note-harness.tsx',
+      },
+      outfile: harness, format: 'esm', platform: 'node', target: 'es2022', bundle: true, jsx: 'automatic',
+      define: { 'process.env.NODE_ENV': '"production"' },
+      banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" },
+      loader: { '.css': 'empty' },
+      plugins: [{ name: 'stub-heic-to', setup(b) {
+        b.onResolve({ filter: /^heic-to/ }, () => ({ path: 'heic-to', namespace: 'stub' }));
+        b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ contents: 'export const heicTo = () => null;', loader: 'js' }));
+      } }],
+      logLevel: 'silent',
+    });
+    const H = await import(pathToFileURL(harness).href);
+    const textOf = (html) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+    const notes = (html) => [...html.matchAll(/<div[^>]*data-on-paper="([a-z]+)"[^>]*>([\s\S]*?)<\/span><\/div>/g)]
+      .map(m => ({ state: m[1], text: textOf(m[2]), tick: /<svg[^>]*lucide/.test(m[2]), green: /border-green-300/.test(m[0].slice(0, 300)) }));
+    const html = H.render(MIXED.problems[0], { q01: 'added', q02: 'kept', q03: 'none' }, true);
+    const [a, k, nn] = notes(html);
+    check('E107 21:08 rendered, a page read and filed: the words, with the green tick', !!a && a.state === 'added' && a.text === ON_PAPER_ADDED && a.tick && a.green, JSON.stringify(a));
+    check('E107 21:08 rendered, a page kept unread: the words, no tick', !!k && k.state === 'kept' && k.text === ON_PAPER_KEPT && !k.tick && !k.green, JSON.stringify(k));
+    check('E107 21:08 rendered, no page yet: the words of 13:28, no tick', !!nn && nn.state === 'none' && nn.text === ON_PAPER_1258 && !nn.tick && !nn.green, JSON.stringify(nn));
+    const bare = notes(H.render(MIXED.problems[0], undefined, true));
+    check('E107 21:08 rendered: with no states given, every part says "no page yet"', bare.length === 3 && bare.every(x => x.state === 'none' && x.text === ON_PAPER_1258), JSON.stringify(bare));
+    const tickDone = FILES.labeller.match(/<CheckCircle2 className="([^"]+)"/);
+    check('E107 21:08: the tick is drawn as the labeller\'s done line draws it (CheckCircle2, same size, green)',
+      !!tickDone && has('problem', `<CheckCircle2 className="${tickDone[1]}"`) && /text-green-800[^\n]*data-labeller-done/.test(FILES.labeller)
+        && has('problem', 'text-green-800'), tickDone?.[1]);
+    const fall = H.render(MIXED.problems[0], { q01: 'added', q02: 'kept' }, false);
+    check('E107 21:08: the Assignment Maker (Fall) note is unchanged, whatever the states', !/data-on-paper/.test(fall)
+      && (textOf(fall).match(/Write this part in your handwritten work and upload the page in Your Pages above\./g) ?? []).length === 3
+      && !/Your page is added above/.test(fall), textOf(fall).slice(0, 300));
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+}
 
 // ---------- no draft left among them ----------
 console.log('\n  the drafts they replaced\n');
